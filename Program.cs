@@ -26,10 +26,6 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ISoftwareService, SoftwareService>();
 builder.Services.AddScoped<ITicketService, TicketService>();
-builder.Services.AddScoped<INotificationService, NotificationService>();
-builder.Services.AddScoped<ISupportService, SupportService>();
-builder.Services.AddScoped<IAttachmentFileService, AttachmentFileService>();
-builder.Services.AddSingleton<AttachmentStorage>();
 
 builder.Services.AddScoped<
     IPasswordHasher<User>,
@@ -85,6 +81,11 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    dbContext.Database.Migrate();
+}
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -95,4 +96,4 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run("http://0.0.0.0:5000");
+app.Run();
