@@ -7,6 +7,8 @@
     <title>Участники проекта — Bugtrack</title>
 
     <link rel="stylesheet" href="styles.css?v=3">
+    <script src="app.js" defer></script>
+    <script src="page-scripts.js" defer></script>
 </head>
 
 <body class="project-page" data-page="members">
@@ -33,12 +35,12 @@
             </p>
 
             <p class="current-project" data-project-name>
-                Code Hedgehog
+                …
             </p>
 
             <nav aria-label="Разделы проекта">
                 <a class="navigation-link"
-                   href="tickets.html?project=code-hedgehog"
+                   href="tickets.html"
                    data-project-link>
                     Тикеты
                 </a>
@@ -63,15 +65,15 @@
             <header class="topbar">
                 <p class="breadcrumbs">
                     Рабочая область /
-                    <span data-project-name>Code Hedgehog</span>
+                    <span data-project-name>…</span>
                 </p>
 
-                <div class="user-menu">
-                    <span class="avatar" aria-hidden="true">АС</span>
+                <div class="user-menu"><a class="logout-link" href="index.html">Выйти</a>
+                    <span class="avatar" aria-hidden="true">…</span>
 
                     <div class="user-info">
-                        <span class="user-name">Анна Сальникова</span>
-                        <span class="muted">Руководитель</span>
+                        <span class="user-name">Загрузка…</span>
+                        <span class="muted"></span>
                     </div>
                 </div>
             </header>
@@ -97,7 +99,7 @@
 
                 <nav class="project-tabs" aria-label="Вкладки проекта">
                     <a class="project-tab"
-                       href="tickets.html?project=code-hedgehog"
+                       href="tickets.html"
                        data-project-link>
                         Тикеты
                     </a>
@@ -125,7 +127,7 @@
                          aria-label="Команда проекта">
                     <h2>
                         Команда
-                        <span data-project-name>Code Hedgehog</span>
+                        <span data-project-name>…</span>
                     </h2>
 
                     <div class="table-scroll">
@@ -138,146 +140,7 @@
                                 </tr>
                             </thead>
 
-                            <tbody id="members-body">
-                                <tr>
-                                    <td>
-                                        <div class="member-identity">
-                                            <span class="avatar">АС</span>
-
-                                            <div>
-                                                <strong>Анна Сальникова</strong>
-                                                <span class="member-email">
-                                                    salnikova.anna@почта
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <span class="status-badge role-manager">
-                                            Руководитель
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <span class="muted">Это вы</span>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="member-identity">
-                                            <span class="avatar">ДИ</span>
-
-                                            <div>
-                                                <strong>Дмитрий Иванов</strong>
-                                                <span class="member-email">
-                                                    dmitriy@почта
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <span class="status-badge role-member">
-                                            Разработчик
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <div class="member-actions">
-                                            <select class="role-select"
-                                                    aria-label="Роль участника Дмитрий Иванов"
-                                                    data-member-role="dmitry">
-                                                <option selected>Разработчик</option>
-                                                <option>Тестировщик</option>
-                                            </select>
-
-                                            <button class="text-button danger-button"
-                                                    type="button"
-                                                    data-remove-member="dmitry">
-                                                Удалить
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="member-identity">
-                                            <span class="avatar">ИП</span>
-
-                                            <div>
-                                                <strong>Иван Петров</strong>
-                                                <span class="member-email">
-                                                    ivan@почта
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <span class="status-badge role-member">
-                                            Тестировщик
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <div class="member-actions">
-                                            <select class="role-select"
-                                                    aria-label="Роль участника Иван Петров"
-                                                    data-member-role="ivan">
-                                                <option>Разработчик</option>
-                                                <option selected>Тестировщик</option>
-                                            </select>
-
-                                            <button class="text-button danger-button"
-                                                    type="button"
-                                                    data-remove-member="ivan">
-                                                Удалить
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="member-identity">
-                                            <span class="avatar">РК</span>
-
-                                            <div>
-                                                <strong>Роман Кишкин</strong>
-                                                <span class="member-email">
-                                                    romanKishkin@почта
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    <td>
-                                        <span class="status-badge role-member">
-                                            Разработчик
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <div class="member-actions">
-                                            <select class="role-select"
-                                                    aria-label="Роль участника Роман Кишкин"
-                                                    data-member-role="roman">
-                                                <option selected>Разработчик</option>
-                                                <option>Тестировщик</option>
-                                            </select>
-
-                                            <button class="text-button danger-button"
-                                                    type="button"
-                                                    data-remove-member="roman">
-                                                Удалить
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
+                            <tbody id="members-body"></tbody>
                         </table>
                     </div>
                 </section>
@@ -314,17 +177,7 @@
                     Пользователь *
                 </label>
 
-                <select id="member-user" name="userId" required>
-                    <option value="">Выберите пользователя</option>
-
-                    <option value="maria">
-                        Мария Смирнова · maria@почта
-                    </option>
-
-                    <option value="alexey">
-                        Алексей Орлов · alexey@почта
-                    </option>
-                </select>
+                <input id="member-user" name="email" type="email" maxlength="254" placeholder="user@example.com" required>
             </div>
 
             <div class="form-field">
@@ -334,7 +187,7 @@
 
                 <select id="member-role" name="role" required>
                     <option value="">Выберите роль</option>
-                    <option value="Tester">Тестировщик</option>
+                    <option value="Manager">Руководитель</option><option value="Tester">Тестировщик</option>
                     <option value="Developer">Разработчик</option>
                 </select>
             </div>
@@ -357,7 +210,5 @@
             </div>
         </form>
     </dialog>
-
-    <script src="page-scripts.js" defer></script>
 </body>
 </html>

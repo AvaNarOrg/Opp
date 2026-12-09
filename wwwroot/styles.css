@@ -1829,3 +1829,72 @@ a.ticket-title:hover {
             justify-self: end;
         }
 }
+
+[hidden] {
+    display: none !important;
+}
+
+.inline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-block: 12px;
+}
+
+.preserve-lines {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.request-message {
+    padding: 12px;
+    border-radius: 8px;
+    background: #eef3ff;
+    color: #254173;
+    overflow-wrap: anywhere;
+}
+
+.request-message.request-error {
+    background: #fff0f0;
+    color: #a62525;
+}
+
+.notification-item, .support-message {
+    padding: 16px;
+    margin-block: 12px;
+    background: #f6f7fb;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+
+.ticket-section, .ticket-planning, .ticket-work, .ticket-history {
+    padding: 24px;
+}
+
+.ticket-side-panels {
+    display: grid;
+    align-content: start;
+    gap: 20px;
+}
+
+.user-menu {
+    flex-wrap: wrap;
+}
+
+#notification-list {
+    max-height: 55vh;
+    overflow-y: auto;
+}
+
+.members-table select, .view-modes select {
+    border: 1px solid #d9deea;
+    border-radius: 6px;
+    padding: 8px;
+    background: #fff;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.55;
+}

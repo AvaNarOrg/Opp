@@ -7,6 +7,8 @@
     <title>Тикеты проекта — Bugtrack</title>
 
     <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+    <script src="page-scripts.js" defer></script>
 </head>
 
 <body class="project-page" data-page="tickets">
@@ -33,7 +35,7 @@
             </p>
 
             <p class="current-project" data-project-name>
-                Code Hedgehog
+                …
             </p>
 
             <nav aria-label="Разделы проекта">
@@ -63,15 +65,15 @@
             <header class="topbar">
                 <p class="breadcrumbs">
                     Рабочая область /
-                    <span data-project-name>Code Hedgehog</span>
+                    <span data-project-name>…</span>
                 </p>
 
-                <div class="user-menu">
-                    <span class="avatar" aria-hidden="true">АС</span>
+                <div class="user-menu"><a class="logout-link" href="index.html">Выйти</a>
+                    <span class="avatar" aria-hidden="true">…</span>
 
                     <div class="user-info">
-                        <span class="user-name">Анна Сальникова</span>
-                        <span class="muted">Руководитель</span>
+                        <span class="user-name">Загрузка…</span>
+                        <span class="muted"></span>
                     </div>
                 </div>
             </header>
@@ -84,7 +86,7 @@
 
                         <p class="muted">
                             Проект:
-                            <span data-project-name>Code Hedgehog</span>
+                            <span data-project-name>…</span>
                         </p>
                     </div>
 
@@ -124,22 +126,22 @@
                 <section class="ticket-statistics"
                          aria-label="Статистика тикетов">
                     <div class="stat-card">
-                        <strong id="total-count">8</strong>
+                        <strong id="total-count">—</strong>
                         <span>Всего тикетов</span>
                     </div>
 
                     <div class="stat-card">
-                        <strong id="progress-count">2</strong>
+                        <strong id="progress-count">—</strong>
                         <span>В работе</span>
                     </div>
 
                     <div class="stat-card">
-                        <strong id="review-count">1</strong>
+                        <strong id="review-count">—</strong>
                         <span>На проверке</span>
                     </div>
 
                     <div class="stat-card">
-                        <strong id="closed-count">2</strong>
+                        <strong id="closed-count">—</strong>
                         <span>Закрыто</span>
                     </div>
                 </section>
@@ -217,7 +219,7 @@
                                 aria-controls="ticket-results"
                                 tabindex="-1">
                             Архив
-                            <span id="archive-count">(2)</span>
+                            <span id="archive-count"></span>
                         </button>
                     </div>
 
@@ -236,29 +238,7 @@
                                     </tr>
                                 </thead>
 
-                                <tbody id="tickets-body">
-                                    <tr>
-                                        <td>
-                                            <a class="ticket-title" href="ticket-manager.html">
-                                                После тестов решение не поступает преподавателю
-                                            </a>
-
-                                            <span class="ticket-code">
-                                                CH-001 · Веб-сайт · 1.0
-                                            </span>
-                                        </td>
-
-                                        <td>
-                                            <span class="status-badge status-progress">
-                                                В работе
-                                            </span>
-                                        </td>
-
-                                        <td class="priority-text">Высокий</td>
-                                        <td>Д. Иванов</td>
-                                        <td>09.11.2026</td>
-                                    </tr>
-                                </tbody>
+                                <tbody id="tickets-body"></tbody>
                             </table>
                         </div>
 
@@ -274,7 +254,7 @@
                         <span id="results-count"
                               aria-live="polite"></span>
 
-                        <span>1</span>
+                        <div id="ticket-pagination" class="inline-actions"></div>
                     </div>
                 </section>
 

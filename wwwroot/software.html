@@ -7,6 +7,8 @@
     <title>ПО проекта — Bugtrack</title>
 
     <link rel="stylesheet" href="styles.css?v=4">
+    <script src="app.js" defer></script>
+    <script src="page-scripts.js" defer></script>
 </head>
 
 <body class="project-page" data-page="software">
@@ -34,12 +36,12 @@
             </p>
 
             <p class="current-project" data-project-name>
-                Code Hedgehog
+                …
             </p>
 
             <nav aria-label="Разделы проекта">
                 <a class="navigation-link"
-                   href="tickets.html?project=code-hedgehog"
+                   href="tickets.html"
                    data-project-link>
                     Тикеты
                 </a>
@@ -64,15 +66,15 @@
             <header class="topbar">
                 <p class="breadcrumbs">
                     Рабочая область /
-                    <span data-project-name>Code Hedgehog</span>
+                    <span data-project-name>…</span>
                 </p>
 
-                <div class="user-menu">
-                    <span class="avatar" aria-hidden="true">АС</span>
+                <div class="user-menu"><a class="logout-link" href="index.html">Выйти</a>
+                    <span class="avatar" aria-hidden="true">…</span>
 
                     <div class="user-info">
-                        <span class="user-name">Анна Сальникова</span>
-                        <span class="muted">Руководитель</span>
+                        <span class="user-name">Загрузка…</span>
+                        <span class="muted"></span>
                     </div>
                 </div>
             </header>
@@ -97,7 +99,7 @@
 
                 <nav class="project-tabs" aria-label="Вкладки проекта">
                     <a class="project-tab"
-                       href="tickets.html?project=code-hedgehog"
+                       href="tickets.html"
                        data-project-link>
                         Тикеты
                     </a>
@@ -123,83 +125,7 @@
 
                 <section class="software-list"
                          id="software-list"
-                         aria-label="Программное обеспечение проекта">
-                    <article class="software-card">
-                        <div class="software-information">
-                            <h2>Веб-сайт Code Hedgehog</h2>
-
-                            <p class="muted">
-                                Интерфейс студента и преподавателя
-                            </p>
-
-                            <div class="software-details">
-                                <span class="version-badge">
-                                    Версия 1.0
-                                </span>
-
-                                <span>8 тикетов</span>
-                            </div>
-
-                            <a class="software-link"
-                               href="https://code.hits.university"
-                               target="_blank"
-                               rel="noopener noreferrer">
-                                https://code.hits.university
-                            </a>
-                        </div>
-
-                        <div class="software-actions">
-                            <button class="button button-secondary"
-                                    type="button"
-                                    data-edit-software="web">
-                                Изменить
-                            </button>
-
-                            <a class="button button-secondary"
-                               href="tickets.html?project=code-hedgehog&software=web">
-                                Открыть тикеты
-                            </a>
-                        </div>
-                    </article>
-
-                    <article class="software-card">
-                        <div class="software-information">
-                            <h2>API Code Hedgehog</h2>
-
-                            <p class="muted">
-                                Серверная часть платформы
-                            </p>
-
-                            <div class="software-details">
-                                <span class="version-badge">
-                                    Версия 1.0
-                                </span>
-
-                                <span>0 тикетов</span>
-                            </div>
-
-                            <a class="software-link"
-                               href="https://github.com/team/example-api"
-                               target="_blank"
-                               rel="noopener noreferrer">
-                                github.com/team/example-api
-                            </a>
-                        </div>
-
-                        <div class="software-actions">
-                            <button class="button button-secondary"
-                                    type="button"
-                                    data-edit-software="api">
-                                Изменить
-                            </button>
-
-                            <a class="button button-secondary"
-                               href="tickets.html?project=code-hedgehog&software=api">
-                                Открыть тикеты
-                            </a>
-                        </div>
-                    </article>
-                </section>
+                         aria-label="Программное обеспечение проекта"></section>
 
             </main>
         </div>
@@ -274,7 +200,5 @@
             </div>
         </form>
     </dialog>
-
-    <script src="page-scripts.js" defer></script>
 </body>
 </html>
