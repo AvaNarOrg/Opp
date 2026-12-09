@@ -1898,3 +1898,450 @@ button:disabled {
     cursor: default;
     opacity: 0.55;
 }
+
+@font-face {
+    font-family: Inter;
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("fonts/inter-cyrillic-wght-normal.woff2") format("woff2");
+    unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+
+@font-face {
+    font-family: Inter;
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+body, button, input, select, textarea {
+    font-family: Inter, sans-serif;
+}
+
+body.project-page {
+    font-size: 13px;
+}
+
+.project-page .sidebar {
+    width: 224px;
+    padding: 24px 16px;
+}
+
+.project-page .sidebar .brand {
+    margin: 0 8px 36px;
+    font-size: 21px;
+}
+
+.project-page .brand-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+}
+
+.project-page .sidebar-label {
+    margin-left: 8px;
+    font-size: 10px;
+}
+
+.project-page .navigation-link {
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 14px;
+}
+
+.project-page .topbar {
+    min-height: 80px;
+    padding: 20px 48px;
+}
+
+.project-page .breadcrumbs {
+    font-size: 12px;
+}
+
+.project-page .user-name {
+    font-size: 13px;
+}
+
+.project-page .page-content {
+    max-width: none;
+    padding: 32px 48px 48px;
+}
+
+.project-page h1 {
+    font-size: 28px;
+    line-height: 1.6;
+}
+
+.project-page .page-heading .muted {
+    font-size: 13px;
+}
+
+.project-page .button {
+    min-height: 43px;
+    padding: 10px 20px;
+    font-size: 13px;
+}
+
+.projects-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.project-card {
+    min-height: 200px;
+    padding: 24px;
+}
+
+.project-card-heading {
+    justify-content: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.project-card .project-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 16px;
+}
+
+.project-card h2 {
+    margin-bottom: 4px;
+    font-size: 19px;
+}
+
+.project-product-link {
+    min-height: 21px;
+    font-size: 12px;
+}
+
+.project-card-footer {
+    padding-top: 12px;
+    border: 0;
+}
+
+.project-summary {
+    color: #718096;
+    font-size: 12px;
+}
+
+.project-page .modal, .create-project-dialog {
+    width: 640px;
+    max-width: calc(100% - 32px);
+    padding: 32px;
+}
+
+.project-page .modal .modal-actions .button-primary {
+    min-width: 170px;
+}
+
+.project-page .form-field input:not(.visually-hidden),
+.project-page .form-field select,
+.project-page .form-field textarea {
+    font-family: Inter, sans-serif;
+    font-size: 13px;
+}
+
+.project-page .form-field input:not(.visually-hidden),
+.project-page .form-field select {
+    min-height: 44px;
+}
+
+.project-page .form-field label {
+    font-size: 13px;
+}
+
+.project-page .ticket-card-grid {
+    grid-template-columns: minmax(0, 700fr) minmax(0, 396fr);
+    gap: 24px;
+}
+
+.ticket-section {
+    min-height: 670px;
+}
+
+.ticket-form-grid {
+    grid-template-columns: minmax(0, 730fr) minmax(0, 366fr);
+    gap: 24px;
+}
+
+.multiline {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.pagination button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.request-error {
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid #e6b9bf;
+    border-radius: 5px;
+    color: #a32637;
+    background: #fff3f4;
+}
+
+.ticket-attachment .text-button {
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.status-InProgress {
+    color: #4166d9;
+    background: #eaf0ff;
+}
+
+.status-UnderReview {
+    color: #9763bd;
+    background: #f3edfa;
+}
+
+.status-UnderRevision {
+    color: #a46b27;
+    background: #fff4e5;
+}
+
+.status-Closed {
+    color: #28896c;
+    background: #e8f6ef;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 1000px) {
+    .project-page .page-content {
+        padding: 24px;
+    }
+
+    .ticket-form-grid, .project-page .ticket-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ticket-section {
+        min-height: 0;
+    }
+}
+
+@media (max-width: 700px) {
+    .project-page .sidebar {
+        width: 100%;
+    }
+
+    .project-page .topbar {
+        padding: 20px 24px;
+    }
+
+    .project-page .modal {
+        padding: 24px;
+    }
+
+    .project-card-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+body.project-page {
+    color: #17223b;
+    background: #f5f7fb;
+}
+
+.project-page .brand-icon,
+.project-page .button-primary {
+    background: #3864f4;
+    border-color: #3864f4;
+}
+
+.project-page .brand,
+.project-page h1,
+.project-page h2 {
+    color: #17223b;
+}
+
+.project-page .muted,
+.project-page .form-note,
+.project-page .project-description {
+    color: #718096;
+}
+
+.project-page .project-card,
+.project-page .content-panel {
+    border-color: #e3e8f1;
+}
+
+.project-card-footer .inline-actions {
+    margin: 0;
+}
+
+.ticket-extra-actions {
+    margin-bottom: 20px;
+}
+
+.attachment-upload {
+    margin-top: 20px;
+}
+
+.attachment-upload summary {
+    color: #3864f4;
+    cursor: pointer;
+}
+
+.attachment-upload form {
+    margin-top: 14px;
+}
+
+.project-page .ticket-management h2,
+.project-page .ticket-review h2,
+.project-page .ticket-planning h2,
+.project-page .ticket-work h2 {
+    margin-bottom: 20px;
+    font-size: 15px;
+}
+
+.ticket-review form,
+.ticket-management form {
+    margin-top: 22px;
+}
+
+.ticket-management h3,
+.ticket-review h3 {
+    margin-top: 20px;
+    font-size: 12px;
+}
+
+#ticket-pagination {
+    display: flex;
+    gap: 16px;
+    margin: 0;
+}
+
+#ticket-pagination > button:first-child {
+    order: 0;
+}
+
+#ticket-pagination > .pagination-current {
+    order: 1;
+}
+
+#ticket-pagination > button:nth-child(2) {
+    order: 2;
+}
+
+#ticket-pagination .text-button {
+    padding: 4px 8px;
+    font-size: 18px;
+}
+
+.member-actions .button {
+    min-height: 0;
+    padding: 7px 10px;
+}
+
+.project-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.support-messages {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+}
+
+.reply-target {
+    padding: 12px 22px;
+    background: #eaf0ff;
+    overflow-wrap: anywhere;
+}
+
+.support-message .badge {
+    margin-left: 12px;
+}
+
+.support-message button {
+    display: block;
+    margin-top: 8px;
+}
+
+#user-filters input, #user-filters select {
+    padding: 8px;
+    border: 1px solid #dce1e9;
+    border-radius: 5px;
+}
+
+.profile-panel {
+    max-width: 560px;
+}
+
+.profile-heading {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.profile-heading h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 88px;
+    height: 88px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #eaf0ff;
+    color: #3864f4;
+    font-size: 24px;
+}
+
+.avatar img, .profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+#profile-form, .profile-password {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid #e3e8f1;
+}
+
+#profile-email {
+    background: #f5f7fb;
+}
+
+#password-settings {
+    margin-top: 12px;
+}
+
+#password-settings summary {
+    color: #3864f4;
+    cursor: pointer;
+}
+
+#password-form {
+    margin-top: 20px;
+}

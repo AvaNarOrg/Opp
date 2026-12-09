@@ -14,4 +14,17 @@ public class UserResponse
 
     [JsonPropertyName("system_role")]
     public SystemRole SystemRole { get; set; }
+
+    [JsonPropertyName("first_name")]
+    public string? FirstName { get; set; }
+
+    [JsonPropertyName("last_name")]
+    public string? LastName { get; set; }
+
+    [JsonPropertyName("patronymic")]
+    public string? Patronymic { get; set; }
+
+    [JsonPropertyName("has_avatar")]
+    public bool HasAvatar { get; set; }
+
 }

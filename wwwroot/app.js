@@ -81,6 +81,33 @@ window.Bugtrack = (() => {
         if (open) { message("", element.querySelector("form") || element); element.showModal(); }
         return element;
     }
+    let avatarUrl = null;
+    async function renderUser(user, reloadAvatar = false) {
+        document.querySelectorAll(".user-name, .profile-title").forEach(node => node.textContent = user.name);
+        const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+        if ((!user.has_avatar || reloadAvatar) && avatarUrl) {
+            URL.revokeObjectURL(avatarUrl);
+            avatarUrl = null;
+        }
+        if (user.has_avatar && !avatarUrl) {
+            try {
+                avatarUrl = URL.createObjectURL(await request("/api/me/avatar", { blob: true }));
+            } catch {
+                avatarUrl = null;
+            }
+        }
+        document.querySelectorAll(".user-menu .avatar, .profile-avatar").forEach(element => {
+            element.replaceChildren();
+            if (avatarUrl) {
+                const image = document.createElement("img");
+                image.src = avatarUrl;
+                image.alt = "Аватар";
+                image.onerror = () => element.textContent = initials;
+                element.append(image);
+            } else element.textContent = initials;
+        });
+    }
+
     async function init() {
         const form = document.getElementById("login-form");
         if (form) {
@@ -130,11 +157,14 @@ window.Bugtrack = (() => {
             location.replace("index.html");
         });
         const user = await request("/api/me");
-        document.querySelectorAll(".user-name").forEach(node => node.textContent = user.name);
-        const avatar = document.querySelector(".user-menu .avatar");
-        if (avatar) avatar.textContent = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+        await renderUser(user);
+        const profileLink = document.createElement("a");
+        profileLink.className = "navigation-link";
+        profileLink.href = "profile.html";
+        profileLink.textContent = "Мой профиль";
+        document.querySelector(".sidebar")?.append(profileLink);
         let project = null;
-        if (document.body.dataset.page && document.body.dataset.page !== "support") {
+        if (document.body.dataset.page && !["support", "users", "profile"].includes(document.body.dataset.page)) {
             if (!projectId || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(projectId)) throw new Error("Откройте проект со страницы «Мои проекты».");
             project = await request(projectPath);
             document.querySelectorAll("[data-project-name], .current-project").forEach(node => node.textContent = project.name);
@@ -147,6 +177,30 @@ window.Bugtrack = (() => {
         }
         const label = document.querySelector(".user-info .muted");
         if (label) label.textContent = project ? roles[project.role] : user.system_role === "Admin" ? "Администратор системы" : "Пользователь";
+        if (user.system_role === "Admin") {
+            const usersLink = document.createElement("a");
+            usersLink.className = "navigation-link";
+            usersLink.href = "users.html";
+            usersLink.textContent = "Пользователи";
+            document.querySelector(".sidebar")?.append(usersLink);
+        }
+        if (project) {
+            const controls = document.createElement("div");
+            controls.className = "project-actions";
+            controls.innerHTML = '<button class="text-button" type="button" id="leave-project">Покинуть проект</button>' +
+                (project.role === "Manager" ? '<button class="text-button danger-button" type="button" id="delete-project">Удалить проект</button>' : "");
+            document.querySelector(".sidebar").append(controls);
+            action(controls.querySelector("#leave-project"), async () => {
+                if (!confirm("Покинуть этот проект?")) return;
+                await request(`${projectPath}/leave`, { method: "POST" });
+                location.href = "projects.html";
+            });
+            action(controls.querySelector("#delete-project"), async () => {
+                if (!confirm("Удалить проект вместе со всеми тикетами, вложениями и историей навсегда?")) return;
+                await request(projectPath, { method: "DELETE" });
+                location.href = "projects.html";
+            });
+        }
         initNotifications();
         return { user, project };
     }
@@ -206,5 +260,5 @@ window.Bugtrack = (() => {
         count().catch(() => { button.textContent = "Уведомления"; });
     }
     const ready = init().catch(error => { message(error.message, document.querySelector("main")); return null; });
-    return { ready, request, action, message, escape, safeUrl, date, url, options, dialog, projectId, ticketId, projectPath, roles, statuses, priorities };
+    return { ready, request, action, message, escape, safeUrl, date, url, options, dialog, renderUser, projectId, ticketId, projectPath, roles, statuses, priorities };
 })();

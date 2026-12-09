@@ -6,10 +6,12 @@ using Npgsql;
 public class ProjectService : IProjectService
 {
     private readonly AppDbContext db;
+    private readonly AttachmentStorage storage;
 
-    public ProjectService(AppDbContext db)
+    public ProjectService(AppDbContext db, AttachmentStorage storage)
     {
         this.db = db;
+        this.storage = storage;
     }
 
     public async Task<Guid?> CreateAsync(
@@ -24,21 +26,9 @@ public class ProjectService : IProjectService
             return null;
         }
 
-        var project = new Project
-        {
-            Id = Guid.NewGuid(),
-            Name = data.Name.Trim(),
-            Description = data.Description.Trim(),
-            Link = data.Link.Trim(),
-            CreatedAt = DateTime.UtcNow
-        };
+        var project = Project.Create(data.Name.Trim(), data.Description.Trim(), data.Link.Trim());
 
-        project.Members.Add(new ProjectMember
-        {
-            ProjectId = project.Id,
-            UserId = userId,
-            Role = ProjectRole.Manager
-        });
+        project.AddMember(userId, ProjectRole.Manager);
 
         db.Projects.Add(project);
         await db.SaveChangesAsync();
@@ -162,12 +152,7 @@ public class ProjectService : IProjectService
             return AddProjectMemberResult.AlreadyMember;
         }
 
-        var member = new ProjectMember
-        {
-            ProjectId = projectId,
-            UserId = user.Id,
-            Role = data.Role.Value
-        };
+        var member = ProjectMember.Create(projectId, user.Id, data.Role.Value);
 
         db.ProjectMembers.Add(member);
 
@@ -282,7 +267,7 @@ public class ProjectService : IProjectService
         }
         else
         {
-            targetMember.Role = newRole.Value;
+            targetMember.ChangeRole(newRole.Value);
         }
 
         await db.SaveChangesAsync();
@@ -325,9 +310,7 @@ public class ProjectService : IProjectService
                 "Редактировать проект может только менеджер.");
         }
 
-        project.Name = data.Name.Trim();
-        project.Description = data.Description.Trim();
-        project.Link = data.Link.Trim();
+        project.UpdateDetails(data.Name.Trim(), data.Description.Trim(), data.Link.Trim());
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -342,4 +325,62 @@ public class ProjectService : IProjectService
             Role = member.Role
         };
     }
+    public async Task LeaveAsync(Guid userId, Guid projectId)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await LockAsync(projectId);
+        var member = await db.ProjectMembers.SingleOrDefaultAsync(item => item.ProjectId == projectId && item.UserId == userId);
+        if (member == null) throw new TicketOperationException(404, "Проект не найден.");
+        if (member.Role == ProjectRole.Manager &&
+            await db.ProjectMembers.CountAsync(item => item.ProjectId == projectId && item.Role == ProjectRole.Manager) <= 1)
+        {
+            throw new TicketOperationException(409, "Сначала назначьте другого руководителя.");
+        }
+        var hasWork = await db.TicketAssignments.AnyAsync(item => item.AssignedToId == userId && item.IsActive &&
+            item.Ticket.ProjectId == projectId && item.Ticket.ArchivedAt == null && item.Ticket.Status != TicketStatus.Closed);
+        if (hasWork) throw new TicketOperationException(409, "Сначала завершите работу или откажитесь от назначенных тикетов.");
+        db.ProjectMembers.Remove(member);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    public async Task DeleteAsync(Guid userId, Guid projectId)
+    {
+        var fileIds = new List<Guid>();
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await LockAsync(projectId);
+            var member = await db.ProjectMembers.SingleOrDefaultAsync(item => item.ProjectId == projectId && item.UserId == userId);
+            if (member == null) throw new TicketOperationException(404, "Проект не найден.");
+            if (member.Role != ProjectRole.Manager) throw new TicketOperationException(403, "Удалить проект может только руководитель.");
+            var notifications = await db.Notifications.Where(item => item.Assignment != null && item.Assignment.Ticket.ProjectId == projectId).ToListAsync();
+            var attachments = await db.Attachments.Where(item => item.Ticket.ProjectId == projectId).ToListAsync();
+            var histories = await db.TicketStatusHistories.Where(item => item.Ticket.ProjectId == projectId).ToListAsync();
+            var assignments = await db.TicketAssignments.Where(item => item.Ticket.ProjectId == projectId).ToListAsync();
+            var tickets = await db.Tickets.Where(item => item.ProjectId == projectId).ToListAsync();
+            var software = await db.SoftwareItems.Where(item => item.ProjectId == projectId).ToListAsync();
+            var members = await db.ProjectMembers.Where(item => item.ProjectId == projectId).ToListAsync();
+            var project = await db.Projects.SingleAsync(item => item.Id == projectId);
+            fileIds.AddRange(attachments.Select(item => item.Id));
+            db.Notifications.RemoveRange(notifications);
+            db.Attachments.RemoveRange(attachments);
+            db.TicketStatusHistories.RemoveRange(histories);
+            db.TicketAssignments.RemoveRange(assignments);
+            db.Tickets.RemoveRange(tickets);
+            db.SoftwareItems.RemoveRange(software);
+            db.ProjectMembers.RemoveRange(members);
+            db.Projects.Remove(project);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        foreach (var id in fileIds) storage.DeleteIfExists(id);
+    }
+
+    private async Task LockAsync(Guid projectId)
+    {
+        var rows = await db.Projects.FromSqlInterpolated(
+            $"SELECT * FROM projects WHERE \"Id\" = {projectId} FOR UPDATE").AsNoTracking().ToListAsync();
+        if (rows.Count == 0) throw new TicketOperationException(404, "Проект не найден.");
+    }
+
 }

@@ -219,6 +219,11 @@ public class AppDbContext : DbContext
             .HasForeignKey(item => item.AuthorId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        message.HasOne(item => item.ReplyTo)
+            .WithMany()
+            .HasForeignKey(item => item.ReplyToId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         var notification = modelBuilder.Entity<Notification>();
 
         notification.ToTable("notifications");
@@ -238,8 +243,23 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         notification.HasOne(item => item.SupportMessage)
-            .WithMany()
+            .WithMany(item => item.Notifications)
             .HasForeignKey(item => item.SupportMessageId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        project.Navigation(item => item.SoftwareItems).HasField("_softwareItems")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        project.Navigation(item => item.Members).HasField("_members")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        project.Navigation(item => item.Tickets).HasField("_tickets")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        ticket.Navigation(item => item.Attachments).HasField("_attachments")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        ticket.Navigation(item => item.Assignments).HasField("_assignments")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        ticket.Navigation(item => item.StatusHistory).HasField("_statusHistory")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        message.Navigation(item => item.Notifications).HasField("_notifications")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

@@ -33,17 +33,11 @@ public class AuthService : IAuthService
             return null;
         }
 
-        var user = new User
-        {
-            Id = Guid.NewGuid(),
-            Name = data.Name.Trim(),
-            Email = email,
-            SystemRole = SystemRole.User
-        };
+        var user = User.Create(data.Name.Trim(), email);
 
-        user.PasswordHash = passwordHasher.HashPassword(
+        user.SetPasswordHash(passwordHasher.HashPassword(
             user,
-            data.Password);
+            data.Password));
 
         db.Users.Add(user);
 
@@ -95,6 +89,11 @@ public class AuthService : IAuthService
             return null;
         }
 
+        if (user.IsBanned)
+        {
+            throw new TicketOperationException(403, "Учетная запись заблокирована.");
+        }
+
         return tokenService.Create(user);
     }
 
@@ -108,8 +107,66 @@ public class AuthService : IAuthService
                 Id = user.Id,
                 Name = user.Name,
                 Email = user.Email,
-                SystemRole = user.SystemRole
+                SystemRole = user.SystemRole,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Patronymic = user.Patronymic,
+                HasAvatar = user.AvatarData != null
             })
             .SingleOrDefaultAsync();
     }
+    public async Task<UserResponse> UpdateProfileAsync(Guid userId, UpdateProfileRequest data)
+    {
+        var user = await RequireUserAsync(userId);
+        user.UpdateProfile(data.LastName, data.FirstName, data.Patronymic);
+        await db.SaveChangesAsync();
+        return (await GetCurrentUserAsync(userId))!;
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest data)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var rows = await db.Users.FromSqlInterpolated(
+            $"SELECT * FROM users WHERE \"Id\" = {userId} FOR UPDATE").ToListAsync();
+        var user = rows.SingleOrDefault();
+        if (user == null || user.IsBanned)
+            throw new TicketOperationException(401, "Пользователь недоступен.");
+        if (data.NewPassword != data.ConfirmPassword)
+            throw new TicketOperationException(400, "Новые пароли не совпадают.");
+        var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, data.CurrentPassword);
+        if (result == PasswordVerificationResult.Failed)
+            throw new TicketOperationException(400, "Текущий пароль указан неверно.");
+        user.SetPasswordHash(passwordHasher.HashPassword(user, data.NewPassword));
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    public async Task SetAvatarAsync(Guid userId, byte[] data, string contentType)
+    {
+        var user = await RequireUserAsync(userId);
+        user.SetAvatar(data, contentType);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<(byte[] Data, string ContentType)?> GetAvatarAsync(Guid userId)
+    {
+        var avatar = await db.Users.AsNoTracking().Where(user => user.Id == userId && !user.IsBanned)
+            .Select(user => new { user.AvatarData, user.AvatarContentType }).SingleOrDefaultAsync();
+        if (avatar?.AvatarData == null || avatar.AvatarContentType == null) return null;
+        return (avatar.AvatarData, avatar.AvatarContentType);
+    }
+
+    public async Task RemoveAvatarAsync(Guid userId)
+    {
+        var user = await RequireUserAsync(userId);
+        user.RemoveAvatar();
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<User> RequireUserAsync(Guid userId)
+    {
+        var user = await db.Users.SingleOrDefaultAsync(user => user.Id == userId && !user.IsBanned);
+        return user ?? throw new TicketOperationException(401, "Пользователь недоступен.");
+    }
+
 }

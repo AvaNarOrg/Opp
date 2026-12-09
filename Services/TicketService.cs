@@ -48,15 +48,7 @@ public class TicketService : ITicketService
             code = $"BUG-{number}";
         }
 
-        var ticket = new Ticket
-        {
-            Id = Guid.NewGuid(),
-            ProjectId = projectId,
-            CreatorId = userId,
-            Code = code,
-            Status = TicketStatus.New,
-            CreatedAt = DateTime.UtcNow
-        };
+        var ticket = Ticket.Create(projectId, userId, code);
 
         ApplyFields(ticket, data);
 
@@ -218,9 +210,9 @@ public class TicketService : ITicketService
                     "Тестировщик может редактировать только свой тикет.");
 
                 Require(
-                    ticket.Status == TicketStatus.New,
+                    (ticket.Status == TicketStatus.New || ticket.Status == TicketStatus.UnderRevision),
                     409,
-                    "Основные поля можно редактировать только в статусе New.");
+                    "Изменять исходные поля можно до начала работы или после возврата на доработку.");
 
                 await ValidateSoftwareAsync(projectId, data.SoftwareId);
 
@@ -293,37 +285,21 @@ public class TicketService : ITicketService
                 {
                     if (active != null)
                     {
-                        active.IsActive = false;
+                        active.Deactivate();
 
                         await db.SaveChangesAsync();
                     }
 
-                    active = new TicketAssignment
-                    {
-                        Id = Guid.NewGuid(),
-                        TicketId = ticket.Id,
-                        AssignedById = userId,
-                        AssignedToId = data.AssignedToId.Value,
-                        AssignedAt = DateTime.UtcNow,
-                        IsActive = true
-                    };
+                    active = TicketAssignment.Create(ticket.Id, userId, data.AssignedToId.Value);
 
                     db.TicketAssignments.Add(active);
                 }
 
-                ticket.Deadline = data.Deadline.Value;
-                ticket.PlanningReason = data.PlanningReason.Trim();
+                ticket.SetPlanning(data.Deadline.Value, data.PlanningReason.Trim());
 
-                db.Notifications.Add(new Notification
-                {
-                    Id = Guid.NewGuid(),
-                    Type = "TicketPlanned",
-                    Text = $"Вам назначен тикет {ticket.Code}. Срок: {ticket.Deadline:O}",
-                    RecipientId = data.AssignedToId.Value,
-                    AssignmentId = active.Id,
-                    CreatedAt = DateTime.UtcNow,
-                    IsRead = false
-                });
+                db.Notifications.Add(Notification.ForAssignment(
+                    data.AssignedToId.Value, active.Id,
+                    $"Вам назначен тикет {ticket.Code}. Срок: {ticket.Deadline:O}"));
             });
 
         return await ReadResponseAsync(projectId, ticketId);
@@ -408,10 +384,8 @@ public class TicketService : ITicketService
                         400,
                         "Ссылка на коммит должна использовать HTTP или HTTPS.");
 
-                    ticket.FixDescription = data.FixDescription!.Trim();
-                    ticket.CommitUrl = Clean(data.CommitUrl);
-                    ticket.TestBuild = Clean(data.TestBuild);
-                    ticket.FixRelease = Clean(data.FixRelease);
+                    ticket.SetFixDetails(data.FixDescription!.Trim(), Clean(data.CommitUrl),
+                        Clean(data.TestBuild), Clean(data.FixRelease));
                 }
 
                 if (next == TicketStatus.UnderRevision)
@@ -421,26 +395,18 @@ public class TicketService : ITicketService
                         400,
                         "Для возврата на доработку укажите причину.");
 
-                    ticket.ReturnReason = data.ReturnReason!.Trim();
+                    ticket.SetReturnReason(data.ReturnReason!.Trim());
                 }
 
                 if (next == TicketStatus.Closed &&
                     !string.IsNullOrWhiteSpace(data.FixRelease))
                 {
-                    ticket.FixRelease = data.FixRelease.Trim();
+                    ticket.SetFixRelease(data.FixRelease.Trim());
                 }
 
-                ticket.Status = next;
+                ticket.ChangeStatus(next);
 
-                db.TicketStatusHistories.Add(new TicketStatusHistory
-                {
-                    Id = Guid.NewGuid(),
-                    TicketId = ticket.Id,
-                    EditorId = userId,
-                    OldStatus = old,
-                    NewStatus = next,
-                    ChangedAt = DateTime.UtcNow
-                });
+                db.TicketStatusHistories.Add(TicketStatusHistory.Create(ticket.Id, userId, old, next));
 
                 return Task.CompletedTask;
             });
@@ -460,14 +426,14 @@ public class TicketService : ITicketService
             ticketId,
             (member, ticket) =>
             {
-                RequireManager(member);
+                RequireReporter(member);
 
                 Require(
                     ticket.Status == TicketStatus.Closed,
                     409,
                     "Архивировать можно только закрытый тикет.");
 
-                ticket.ArchivedAt ??= DateTime.UtcNow;
+                ticket.Archive();
 
                 return Task.CompletedTask;
             });
@@ -486,11 +452,51 @@ public class TicketService : ITicketService
             {
                 RequireManager(member);
 
-                ticket.ArchivedAt = null;
+                ticket.RestoreFromArchive();
 
                 return Task.CompletedTask;
             });
     }
+    public async Task DeleteFromArchiveAsync(Guid userId, Guid projectId, Guid ticketId)
+    {
+        var files = new List<Guid>();
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await LockProjectAsync(projectId);
+            var member = await RequireMemberAsync(userId, projectId);
+            RequireManager(member);
+
+            var ticket = await db.Tickets
+                .Include(item => item.Attachments)
+                .Include(item => item.Assignments)
+                .Include(item => item.StatusHistory)
+                .SingleOrDefaultAsync(item => item.ProjectId == projectId && item.Id == ticketId);
+
+            Require(ticket != null, 404, "Тикет не найден.");
+            Require(ticket.ArchivedAt != null && ticket.Status == TicketStatus.Closed,
+                409, "Удалить можно только закрытый архивный тикет.");
+
+            var notifications = await db.Notifications
+                .Where(item => item.Assignment != null && item.Assignment.TicketId == ticketId)
+                .ToListAsync();
+
+            files.AddRange(ticket.Attachments.Select(item => item.Id));
+            ticket.DeleteFromArchive();
+            db.Notifications.RemoveRange(notifications);
+            db.TicketStatusHistories.RemoveRange(ticket.StatusHistory);
+            db.Attachments.RemoveRange(ticket.Attachments);
+            db.TicketAssignments.RemoveRange(ticket.Assignments);
+            db.Tickets.Remove(ticket);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        foreach (var id in files)
+        {
+            attachmentStorage.DeleteIfExists(id);
+        }
+    }
+
     public async Task<List<TicketStatusHistoryResponse>> GetHistoryAsync(
         Guid userId,
         Guid projectId,
@@ -569,14 +575,7 @@ public class TicketService : ITicketService
         Guid ticketId,
         AddTicketAttachmentRequest data)
     {
-        var attachment = new Attachment
-        {
-            Id = Guid.NewGuid(),
-            TicketId = ticketId,
-            FileName = data.FileName.Trim(),
-            Type = data.Type.Trim(),
-            Link = data.Link.Trim()
-        };
+        var attachment = Attachment.Create(ticketId, data.FileName.Trim(), data.Type.Trim(), data.Link.Trim());
 
 
         await MutateAsync(
@@ -754,14 +753,10 @@ public class TicketService : ITicketService
         Ticket ticket,
         CreateTicketRequest data)
     {
-        ticket.Name = data.Name.Trim();
-        ticket.Description = data.Description.Trim();
-        ticket.ReproductionSteps = data.ReproductionSteps.Trim();
-        ticket.ExpectedResult = data.ExpectedResult.Trim();
-        ticket.ActualResult = data.ActualResult.Trim();
-        ticket.AffectedVersion = data.AffectedVersion.Trim();
-        ticket.Priority = data.Priority!.Value;
-        ticket.SoftwareId = data.SoftwareId!.Value;
+        ticket.UpdateDetails(data.Name.Trim(), data.Description.Trim(),
+            data.ReproductionSteps.Trim(), data.ExpectedResult.Trim(),
+            data.ActualResult.Trim(), data.SoftwareId!.Value,
+            data.AffectedVersion.Trim(), data.Priority!.Value);
     }
 
     private static void RequireEditable(Ticket ticket)
@@ -878,4 +873,43 @@ public class TicketService : ITicketService
             FixRelease = ticket.FixRelease,
             ReturnReason = ticket.ReturnReason
         };
+    public async Task<TicketResponse> TakeAsync(Guid userId, Guid projectId, Guid ticketId)
+    {
+        await MutateAsync(userId, projectId, ticketId, (member, ticket) =>
+        {
+            RequireEditable(ticket);
+            Require(member.Role == ProjectRole.Developer, 403, "Взять тикет может только разработчик проекта.");
+            Require(ticket.Status == TicketStatus.New || ticket.Status == TicketStatus.UnderRevision,
+                409, "Этот тикет нельзя взять в разработку.");
+            Require(!ticket.Assignments.Any(item => item.IsActive), 409, "У тикета уже есть исполнитель.");
+            db.TicketAssignments.Add(TicketAssignment.Create(ticket.Id, userId, userId));
+            var previous = ticket.Status;
+            ticket.ChangeStatus(TicketStatus.InProgress);
+            db.TicketStatusHistories.Add(TicketStatusHistory.Create(ticket.Id, userId, previous, ticket.Status));
+            return Task.CompletedTask;
+        });
+        return await ReadResponseAsync(projectId, ticketId);
+    }
+
+    public async Task<TicketResponse> RefuseAsync(Guid userId, Guid projectId, Guid ticketId)
+    {
+        await MutateAsync(userId, projectId, ticketId, (member, ticket) =>
+        {
+            RequireEditable(ticket);
+            Require(member.Role == ProjectRole.Developer, 403, "Отказаться может только разработчик проекта.");
+            var assignment = ticket.Assignments.SingleOrDefault(item => item.IsActive);
+            Require(assignment != null && assignment.AssignedToId == userId, 403, "Вы не назначены на этот тикет.");
+            Require(ticket.Status != TicketStatus.UnderReview, 409, "Тикет уже передан на проверку.");
+            assignment.Deactivate();
+            if (ticket.Status != TicketStatus.New)
+            {
+                var previous = ticket.Status;
+                ticket.ChangeStatus(TicketStatus.New);
+                db.TicketStatusHistories.Add(TicketStatusHistory.Create(ticket.Id, userId, previous, ticket.Status));
+            }
+            return Task.CompletedTask;
+        });
+        return await ReadResponseAsync(projectId, ticketId);
+    }
+
 }

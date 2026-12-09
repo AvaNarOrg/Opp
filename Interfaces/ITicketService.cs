@@ -25,4 +25,8 @@ public interface ITicketService
     Task<TicketAttachmentResponse> AddAttachmentAsync(Guid userId, Guid projectId, Guid ticketId,  AddTicketAttachmentRequest data);
 
     Task RemoveAttachmentAsync(Guid userId, Guid projectId, Guid ticketId, Guid attachmentId);
+    Task DeleteFromArchiveAsync(Guid userId, Guid projectId, Guid ticketId);
+    Task<TicketResponse> TakeAsync(Guid userId, Guid projectId, Guid ticketId);
+    Task<TicketResponse> RefuseAsync(Guid userId, Guid projectId, Guid ticketId);
+
 }

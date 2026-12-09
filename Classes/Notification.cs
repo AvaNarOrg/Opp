@@ -2,23 +2,110 @@ namespace Bugtrack.Api.Classes;
 
 public class Notification
 {
-    public Guid Id { get; set; }
-    public string Type { get; set; } = "";
-    public string Text { get; set; } = "";
-    public bool IsRead { get; set; }
-    public DateTime CreatedAt { get; set; }
+    private Notification()
+    {
+    }
 
-    public Guid RecipientId { get; set; }
-    public User Recipient { get; set; } = null!;
+    private Guid _id;
+    public Guid Id
+    {
+        get => _id;
+        private set => _id = value;
+    }
+    private string _type = "";
+    public string Type
+    {
+        get => _type;
+        private set => _type = value;
+    }
+    private string _text = "";
+    public string Text
+    {
+        get => _text;
+        private set => _text = value;
+    }
+    private bool _isRead;
+    public bool IsRead
+    {
+        get => _isRead;
+        private set => _isRead = value;
+    }
+    private DateTime _createdAt;
+    public DateTime CreatedAt
+    {
+        get => _createdAt;
+        private set => _createdAt = value;
+    }
 
-    public Guid? AssignmentId { get; set; }
-    public TicketAssignment? Assignment { get; set; }
+    private Guid _recipientId;
+    public Guid RecipientId
+    {
+        get => _recipientId;
+        private set => _recipientId = value;
+    }
+    private User _recipient = null!;
+    public User Recipient
+    {
+        get => _recipient;
+        private set => _recipient = value;
+    }
 
-    public Guid? SupportMessageId { get; set; }
-    public SupportMessage? SupportMessage { get; set; }
+    private Guid? _assignmentId;
+    public Guid? AssignmentId
+    {
+        get => _assignmentId;
+        private set => _assignmentId = value;
+    }
+    private TicketAssignment? _assignment;
+    public TicketAssignment? Assignment
+    {
+        get => _assignment;
+        private set => _assignment = value;
+    }
+
+    private Guid? _supportMessageId;
+    public Guid? SupportMessageId
+    {
+        get => _supportMessageId;
+        private set => _supportMessageId = value;
+    }
+    private SupportMessage? _supportMessage;
+    public SupportMessage? SupportMessage
+    {
+        get => _supportMessage;
+        private set => _supportMessage = value;
+    }
 
     public void MarkAsRead()
     {
         IsRead = true;
     }
+
+    public static Notification ForAssignment(Guid recipientId, Guid assignmentId, string text)
+    {
+        return new Notification
+        {
+            Id = Guid.NewGuid(),
+            Type = "TicketPlanned",
+            Text = text,
+            RecipientId = recipientId,
+            AssignmentId = assignmentId,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+
+    internal static Notification ForSupport(SupportMessage message, User recipient, string text)
+    {
+        return new Notification
+        {
+            Id = Guid.NewGuid(),
+            Type = message.ReplyToId.HasValue ? "SupportReplyCreated" : "SupportMessageCreated",
+            Text = text,
+            RecipientId = recipient.Id,
+            SupportMessageId = message.Id,
+            SupportMessage = message,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+
 }

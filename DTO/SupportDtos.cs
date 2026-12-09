@@ -10,6 +10,9 @@ public class CreateSupportRequest
 
 public class SupportResponse
 {
+    [JsonPropertyName("reply_to_id")]
+    public Guid? ReplyToId { get; set; }
+
     public Guid Id { get; set; }
 
     public string Text { get; set; } = "";
@@ -29,4 +32,5 @@ public class SupportMessagesResponseDto
     public PaginationDto Pagination { get; set; } = new();
 
     public List<SupportResponse> Messages { get; set; } = new();
+
 }

@@ -12,4 +12,7 @@ public interface IProjectService
 
     Task<ChangeProjectMemberResult> RemoveMemberAsync(Guid userId, Guid projectId, Guid memberId);
     Task<ProjectResponse> UpdateAsync(Guid userId, Guid projectId, UpdateProjectRequest data);
+    Task LeaveAsync(Guid userId, Guid projectId);
+    Task DeleteAsync(Guid userId, Guid projectId);
+
 }

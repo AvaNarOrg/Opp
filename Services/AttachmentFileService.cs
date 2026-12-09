@@ -69,18 +69,12 @@ public class AttachmentFileService : IAttachmentFileService
 
         var metadata = AttachmentStorage.Validate(file);
 
-        var attachment = new Attachment
-        {
-            Id = Guid.NewGuid(),
-            TicketId = ticketId,
-            FileName = metadata.FileName,
-            Type = metadata.ContentType
-        };
+        var attachment = Attachment.Create(ticketId, metadata.FileName, metadata.ContentType, "");
 
-        attachment.Link = DownloadPath(
+        attachment.ChangeLink(DownloadPath(
             projectId,
             ticketId,
-            attachment.Id);
+            attachment.Id));
 
         try
         {

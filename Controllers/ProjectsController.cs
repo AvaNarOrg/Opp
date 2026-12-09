@@ -175,6 +175,36 @@ public class ProjectsController : ControllerBase
         return MemberChangeResponse(result);
     }
 
+    [HttpPost("{projectId:guid}/leave")]
+    public async Task<IActionResult> Leave(Guid projectId)
+    {
+        return await RunProjectAction(projectId, false);
+    }
+
+    [HttpDelete("{projectId:guid}")]
+    public async Task<IActionResult> Delete(Guid projectId)
+    {
+        return await RunProjectAction(projectId, true);
+    }
+
+    private async Task<IActionResult> RunProjectAction(Guid projectId, bool delete)
+    {
+        if (!Guid.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId))
+        {
+            return Unauthorized();
+        }
+        try
+        {
+            if (delete) await projectService.DeleteAsync(userId, projectId);
+            else await projectService.LeaveAsync(userId, projectId);
+            return NoContent();
+        }
+        catch (TicketOperationException exception)
+        {
+            return StatusCode(exception.StatusCode, new { message = exception.Message });
+        }
+    }
+
     private IActionResult MemberChangeResponse(
         ChangeProjectMemberResult result)
     {

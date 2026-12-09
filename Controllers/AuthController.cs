@@ -32,14 +32,15 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest data)
     {
-        var result = await authService.LoginAsync(data);
-
-        if (result == null)
+        try
         {
-            return Unauthorized();
+            var result = await authService.LoginAsync(data);
+            return result == null ? Unauthorized() : Ok(result);
         }
-
-        return Ok(result);
+        catch (TicketOperationException exception)
+        {
+            return StatusCode(exception.StatusCode, new { message = exception.Message });
+        }
     }
 
     [Authorize]

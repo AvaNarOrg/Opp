@@ -17,7 +17,6 @@ public class SupportService : ISupportService
         CreateSupportRequest data)
     {
         var author = await db.Users
-            .AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == userId);
 
         if (author == null)
@@ -27,37 +26,20 @@ public class SupportService : ISupportService
                 "Пользователь не найден.");
         }
 
-        var message = new SupportMessage
-        {
-            Id = Guid.NewGuid(),
-            AuthorId = userId,
-            Text = data.Text.Trim(),
-            CreatedAt = DateTime.UtcNow
-        };
+        var message = SupportMessage.Create(data.Text, author);
 
-        db.SupportMessages.Add(message);
-
-        var adminIds = await db.Users
+        var admins = await db.Users
             .Where(item =>
                 item.SystemRole == SystemRole.Admin &&
                 item.Id != userId)
-            .Select(item => item.Id)
             .ToListAsync();
 
-        foreach (var adminId in adminIds)
+        foreach (var admin in admins)
         {
-            db.Notifications.Add(new Notification
-            {
-                Id = Guid.NewGuid(),
-                RecipientId = adminId,
-                SupportMessageId = message.Id,
-                Type = "SupportMessageCreated",
-                Text = $"Новое обращение в поддержку от {author.Name}.",
-                CreatedAt = DateTime.UtcNow,
-                IsRead = false
-            });
+            message.WriteText(data.Text, author, admin);
         }
 
+        db.SupportMessages.Add(message);
         await db.SaveChangesAsync();
 
         return new SupportResponse
@@ -83,7 +65,8 @@ public class SupportService : ISupportService
 
         if (!isAdmin)
         {
-            query = query.Where(item => item.AuthorId == userId);
+            query = query.Where(item => item.AuthorId == userId ||
+                (item.ReplyTo != null && item.ReplyTo.AuthorId == userId));
         }
 
         var total = await query.CountAsync();
@@ -102,6 +85,7 @@ public class SupportService : ISupportService
                 .Select(item => new SupportResponse
                 {
                     Id = item.Id,
+                    ReplyToId = item.ReplyToId,
                     Text = item.Text,
                     CreatedAt = item.CreatedAt,
                     AuthorId = item.AuthorId,
@@ -135,10 +119,11 @@ public class SupportService : ISupportService
             .AsNoTracking()
             .Where(item =>
                 item.Id == messageId &&
-                (isAdmin || item.AuthorId == userId))
+                (isAdmin || item.AuthorId == userId || (item.ReplyTo != null && item.ReplyTo.AuthorId == userId)))
             .Select(item => new SupportResponse
             {
                 Id = item.Id,
+                ReplyToId = item.ReplyToId,
                 Text = item.Text,
                 CreatedAt = item.CreatedAt,
                 AuthorId = item.AuthorId,
@@ -155,4 +140,28 @@ public class SupportService : ISupportService
 
         return message;
     }
+
+    public async Task<SupportResponse> ReplyAsync(Guid adminId, Guid messageId, CreateSupportRequest data)
+    {
+        var admin = await db.Users.SingleOrDefaultAsync(user => user.Id == adminId);
+        if (admin == null || admin.SystemRole != SystemRole.Admin || admin.IsBanned)
+        {
+            throw new TicketOperationException(403, "Отвечать может только администратор.");
+        }
+
+        var original = await db.SupportMessages.Include(message => message.Author)
+            .SingleOrDefaultAsync(message => message.Id == messageId && message.ReplyToId == null);
+        if (original == null)
+        {
+            throw new TicketOperationException(404, "Обращение не найдено.");
+        }
+
+        var reply = SupportMessage.Create(data.Text, admin);
+        reply.ReplyToMessage(original);
+        reply.WriteText(data.Text, admin, original.Author);
+        db.SupportMessages.Add(reply);
+        await db.SaveChangesAsync();
+        return await GetByIdAsync(adminId, reply.Id);
+    }
+
 }

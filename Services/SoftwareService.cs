@@ -15,14 +15,7 @@ public class SoftwareService : ISoftwareService
         Guid projectId,
         CreateSoftwareRequest data)
     {
-        var software = new Software
-        {
-            Id = Guid.NewGuid(),
-            ProjectId = projectId,
-            Name = data.Name.Trim(),
-            Version = data.Version.Trim(),
-            Link = data.Link.Trim()
-        };
+        var software = Software.Create(projectId, data.Name.Trim(), data.Version.Trim(), data.Link.Trim());
 
         db.SoftwareItems.Add(software);
         await db.SaveChangesAsync();
@@ -77,9 +70,7 @@ public class SoftwareService : ISoftwareService
                 "ПО не найдено.");
         }
 
-        software.Name = data.Name.Trim();
-        software.Version = data.Version.Trim();
-        software.Link = data.Link.Trim();
+        software.UpdateDetails(data.Name.Trim(), data.Version.Trim(), data.Link.Trim());
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

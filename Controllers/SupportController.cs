@@ -70,6 +70,13 @@ public class SupportController : ControllerBase
         });
     }
 
+    [HttpPost("{messageId:guid}/replies")]
+    public Task<IActionResult> Reply(Guid messageId, CreateSupportRequest data)
+    {
+        return ExecuteAsync(async () =>
+            StatusCode(201, await supportService.ReplyAsync(GetUserId(), messageId, data)));
+    }
+
     private Guid GetUserId()
     {
         var id = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;

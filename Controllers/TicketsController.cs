@@ -155,6 +155,16 @@ public class TicketsController : ControllerBase
         });
     }
 
+    [HttpDelete("{ticketId:guid}/archive")]
+    public Task<IActionResult> DeleteFromArchive(Guid projectId, Guid ticketId)
+    {
+        return ExecuteAsync(async () =>
+        {
+            await ticketService.DeleteFromArchiveAsync(GetUserId(), projectId, ticketId);
+            return NoContent();
+        });
+    }
+
     [HttpGet("{ticketId:guid}/history")]
     public Task<IActionResult> GetHistory(
         Guid projectId,
@@ -237,6 +247,18 @@ public class TicketsController : ControllerBase
 
             return NoContent();
         });
+    }
+
+    [HttpPost("{ticketId:guid}/take")]
+    public Task<IActionResult> Take(Guid projectId, Guid ticketId)
+    {
+        return ExecuteAsync(async () => Ok(await ticketService.TakeAsync(GetUserId(), projectId, ticketId)));
+    }
+
+    [HttpPost("{ticketId:guid}/refuse")]
+    public Task<IActionResult> Refuse(Guid projectId, Guid ticketId)
+    {
+        return ExecuteAsync(async () => Ok(await ticketService.RefuseAsync(GetUserId(), projectId, ticketId)));
     }
 
     private Guid GetUserId()

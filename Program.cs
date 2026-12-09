@@ -54,6 +54,16 @@ builder.Services.AddAuthentication(
 
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                var id = context.Principal?.FindFirst("sub")?.Value;
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (!Guid.TryParse(id, out var userId) ||
+                    !await db.Users.AnyAsync(user => user.Id == userId && !user.IsBanned))
+                {
+                    context.Fail("Учетная запись недоступна.");
+                }
+            },
             OnAuthenticationFailed = context =>
             {
                 var logger = context.HttpContext.RequestServices
