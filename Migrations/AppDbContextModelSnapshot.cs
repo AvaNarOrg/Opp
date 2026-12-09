@@ -173,6 +173,9 @@ namespace Bugtrack.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ReplyToId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
@@ -180,6 +183,8 @@ namespace Bugtrack.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorId");
+
+                    b.HasIndex("ReplyToId");
 
                     b.ToTable("support_messages", (string)null);
                 });
@@ -346,8 +351,23 @@ namespace Bugtrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AvatarContentType")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("AvatarData")
+                        .HasColumnType("bytea");
+
                     b.Property<string>("Email")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FirstName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastName")
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
@@ -356,6 +376,9 @@ namespace Bugtrack.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Patronymic")
                         .HasColumnType("text");
 
                     b.Property<string>("SystemRole")
@@ -396,7 +419,7 @@ namespace Bugtrack.Migrations
                         .IsRequired();
 
                     b.HasOne("Bugtrack.Api.Classes.SupportMessage", "SupportMessage")
-                        .WithMany()
+                        .WithMany("Notifications")
                         .HasForeignKey("SupportMessageId")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -445,7 +468,14 @@ namespace Bugtrack.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Bugtrack.Api.Classes.SupportMessage", "ReplyTo")
+                        .WithMany()
+                        .HasForeignKey("ReplyToId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Author");
+
+                    b.Navigation("ReplyTo");
                 });
 
             modelBuilder.Entity("Bugtrack.Api.Classes.Ticket", b =>
@@ -529,6 +559,11 @@ namespace Bugtrack.Migrations
                     b.Navigation("SoftwareItems");
 
                     b.Navigation("Tickets");
+                });
+
+            modelBuilder.Entity("Bugtrack.Api.Classes.SupportMessage", b =>
+                {
+                    b.Navigation("Notifications");
                 });
 
             modelBuilder.Entity("Bugtrack.Api.Classes.Ticket", b =>
