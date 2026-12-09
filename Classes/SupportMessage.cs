@@ -73,7 +73,7 @@ public class SupportMessage
         if (!_notifications.Any(item => item.RecipientId == recipient.Id))
         {
             _notifications.Add(Notification.ForSupport(this, recipient,
-                ReplyToId.HasValue ? $"Ответ поддержки на ваше обращение: {Text}" : $"Новое обращение в поддержку от {author.Name}."));
+                ReplyToId.HasValue && author.SystemRole == Bugtrack.Api.Enums.SystemRole.Admin ? $"Сообщение поддержки: {Text}" : $"Новое сообщение в поддержку от {author.Name}."));
         }
     }
 

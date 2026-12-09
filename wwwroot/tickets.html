@@ -6,59 +6,15 @@
 
     <title>Тикеты проекта — Bugtrack</title>
 
-    <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
-    <script src="page-scripts.js" defer></script>
+    <link rel="stylesheet" href="styles.css?v=1b06cf1f9ea2">
+    <script src="app.js?v=91e951a6bd2d" defer></script>
+    <script src="page-scripts.js?v=d38ff4607be8" defer></script>
 </head>
 
 <body class="project-page" data-page="tickets">
     <div class="app-layout">
 
-        <aside class="sidebar">
-            <a class="brand" href="projects.html">
-                <span class="brand-icon">b</span>
-                <span>bugtrack</span>
-            </a>
-
-            <p class="sidebar-label">РАБОЧАЯ ОБЛАСТЬ</p>
-
-            <a class="navigation-link" href="projects.html">
-                Мои проекты
-            </a>
-
-            <a class="navigation-link" href="support.html">
-                Поддержка
-            </a>
-
-            <p class="sidebar-label project-navigation-label">
-                ТЕКУЩИЙ ПРОЕКТ
-            </p>
-
-            <p class="current-project" data-project-name>
-                …
-            </p>
-
-            <nav aria-label="Разделы проекта">
-                <a class="navigation-link active"
-                   href="tickets.html"
-                   data-project-link
-                   aria-current="page">
-                    Тикеты
-                </a>
-
-                <a class="navigation-link"
-                   href="software.html"
-                   data-project-link>
-                    ПО проекта
-                </a>
-
-                <a class="navigation-link"
-                   href="members.html"
-                   data-project-link>
-                    Участники
-                </a>
-            </nav>
-        </aside>
+        <aside class="sidebar"><a class="brand" href="projects.html"><span class="brand-icon">b</span><span>bugtrack</span></a><p class="muted">Загрузка меню…</p></aside>
 
         <div class="workspace">
 
@@ -68,13 +24,14 @@
                     <span data-project-name>…</span>
                 </p>
 
-                <div class="user-menu"><a class="logout-link" href="index.html">Выйти</a>
+                <div class="user-menu">
                     <span class="avatar" aria-hidden="true">…</span>
 
                     <div class="user-info">
                         <span class="user-name">Загрузка…</span>
                         <span class="muted"></span>
                     </div>
+                    <a class="logout-link" href="index.html">Выйти</a>
                 </div>
             </header>
 

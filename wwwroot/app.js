@@ -5,7 +5,7 @@ window.Bugtrack = (() => {
     const statuses = { New: "Новый", InProgress: "В работе", UnderReview: "На проверке", UnderRevision: "На доработке", Closed: "Закрыт" };
     const priorities = { Low: "Низкий", Medium: "Средний", High: "Высокий", Critical: "Критический" };
     const params = new URLSearchParams(location.search);
-    const projectId = params.get("project");
+    let projectId = params.get("project") || sessionStorage.getItem("current_project_id");
     const ticketId = params.get("ticket");
     const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
     const safeUrl = value => {
@@ -16,7 +16,7 @@ window.Bugtrack = (() => {
     };
     const date = value => value ? new Date(value).toLocaleString("ru-RU") : "Не указан";
     const url = (page, values = {}) => `${page}?${new URLSearchParams(Object.fromEntries(Object.entries({ project: projectId, ...values }).filter(([, value]) => value != null)))}`;
-    const projectPath = `/api/projects/${encodeURIComponent(projectId || "")}`;
+    let projectPath = `/api/projects/${encodeURIComponent(projectId || "")}`;
     function message(text, target = document.querySelector("dialog[open] form") || document.querySelector("dialog[open]") || document.querySelector("main"), error = true) {
         if (!target) return;
         let box = target.querySelector(":scope > .request-message");
@@ -81,31 +81,55 @@ window.Bugtrack = (() => {
         if (open) { message("", element.querySelector("form") || element); element.showModal(); }
         return element;
     }
-    let avatarUrl = null;
+    const avatarUrls = new Map();
+    const avatar = id => `<span class="avatar" data-avatar-id="${escape(id)}"><img src="/assets/no_avatar.jpg" alt="Аватар"></span>`;
+    async function renderAvatars(target = document) {
+        await Promise.all([...target.querySelectorAll("[data-avatar-id]")].map(async element => {
+            const id = element.dataset.avatarId;
+            if (!avatarUrls.has(id)) avatarUrls.set(id, request(`/api/users/${encodeURIComponent(id)}/avatar`, { blob: true })
+                .then(blob => URL.createObjectURL(blob)).catch(() => null));
+            const src = await avatarUrls.get(id);
+            if (!element.isConnected) return;
+            const img = element.querySelector("img");
+            if (!img) return;
+            img.onerror = () => { img.onerror = null; img.src = "/assets/no_avatar.jpg"; };
+            img.src = src || "/assets/no_avatar.jpg";
+        }));
+    }
     async function renderUser(user, reloadAvatar = false) {
         document.querySelectorAll(".user-name, .profile-title").forEach(node => node.textContent = user.name);
-        const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-        if ((!user.has_avatar || reloadAvatar) && avatarUrl) {
-            URL.revokeObjectURL(avatarUrl);
-            avatarUrl = null;
-        }
-        if (user.has_avatar && !avatarUrl) {
-            try {
-                avatarUrl = URL.createObjectURL(await request("/api/me/avatar", { blob: true }));
-            } catch {
-                avatarUrl = null;
-            }
+        if (reloadAvatar && avatarUrls.has(user.id)) {
+            const old = await avatarUrls.get(user.id);
+            if (old) URL.revokeObjectURL(old);
+            avatarUrls.delete(user.id);
         }
         document.querySelectorAll(".user-menu .avatar, .profile-avatar").forEach(element => {
-            element.replaceChildren();
-            if (avatarUrl) {
-                const image = document.createElement("img");
-                image.src = avatarUrl;
-                image.alt = "Аватар";
-                image.onerror = () => element.textContent = initials;
-                element.append(image);
-            } else element.textContent = initials;
+            element.dataset.avatarId = user.id;
+            element.innerHTML = '<img src="/assets/no_avatar.jpg" alt="Аватар">';
         });
+        await renderAvatars();
+    }
+    window.addEventListener("pagehide", () => avatarUrls.forEach(promise => promise.then(src => { if (src) URL.revokeObjectURL(src); })));
+
+    function renderSidebar(user, project, projects, page) {
+        const sidebar = document.querySelector(".sidebar");
+        if (!sidebar) return;
+        const current = page === "create-ticket" || page.startsWith("ticket-") ? "tickets" : page;
+        const navLink = (name, title, href) => `<a class="navigation-link${current === name ? " active" : ""}" href="${escape(href)}"${current === name ? ' aria-current="page"' : ""}>${title}</a>`;
+        const projectLink = (name, title) => project ? navLink(name, title, url(name + ".html"))
+            : `<span class="navigation-link navigation-disabled" aria-disabled="true">${title}</span>`;
+        sidebar.innerHTML = `<a class="brand" href="projects.html"><span class="brand-icon">b</span><span>bugtrack</span></a>
+            <p class="sidebar-label">РАБОЧАЯ ОБЛАСТЬ</p><nav aria-label="Рабочая область">
+            ${navLink("projects", "Мои проекты", "projects.html")}${navLink("profile", "Мой профиль", "profile.html")}${navLink("support", "Поддержка", "support.html")}
+            ${user.system_role === "Admin" ? navLink("users", "Пользователи", "users.html") : ""}</nav>
+            <div class="sidebar-project"><label class="sidebar-label" for="sidebar-project">ТЕКУЩИЙ ПРОЕКТ</label>
+            <select id="sidebar-project" ${projects.length ? "" : "disabled"}>${projects.length ? projects.map(item => `<option value="${escape(item.id)}" ${item.id === project?.id ? "selected" : ""}>${escape(item.name)}</option>`).join("") : '<option>Нет проектов</option>'}</select></div>
+            <nav aria-label="Разделы проекта">${projectLink("tickets", "Тикеты")}${projectLink("software", "ПО проекта")}${projectLink("members", "Участники")}</nav>
+            `;
+        sidebar.querySelector("#sidebar-project").onchange = event => {
+            sessionStorage.setItem("current_project_id", event.target.value);
+            location.href = url("tickets.html", { project: event.target.value });
+        };
     }
 
     async function init() {
@@ -158,16 +182,32 @@ window.Bugtrack = (() => {
         });
         const user = await request("/api/me");
         await renderUser(user);
-        const profileLink = document.createElement("a");
-        profileLink.className = "navigation-link";
-        profileLink.href = "profile.html";
-        profileLink.textContent = "Мой профиль";
-        document.querySelector(".sidebar")?.append(profileLink);
-        let project = null;
-        if (document.body.dataset.page && !["support", "users", "profile"].includes(document.body.dataset.page)) {
-            if (!projectId || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(projectId)) throw new Error("Откройте проект со страницы «Мои проекты».");
-            project = await request(projectPath);
-            document.querySelectorAll("[data-project-name], .current-project").forEach(node => node.textContent = project.name);
+        const page = document.body.dataset.page || location.pathname.split("/").pop().replace(".html", "");
+        const projectPage = ["tickets", "members", "software", "create-ticket"].includes(page) || page.startsWith("ticket-");
+        const projects = await request("/api/projects");
+        const requested = params.get("project");
+        const findProject = id => projects.find(item => item.id.toLowerCase() === (id || "").toLowerCase());
+        const explicit = findProject(requested);
+        const project = explicit || findProject(sessionStorage.getItem("current_project_id")) || projects[0] || null;
+        projectId = project?.id || null;
+        projectPath = `/api/projects/${encodeURIComponent(projectId || "")}`;
+        if (project) sessionStorage.setItem("current_project_id", project.id);
+        else sessionStorage.removeItem("current_project_id");
+        renderSidebar(user, project, projects, page);
+        const label = document.querySelector(".user-info .muted");
+        if (label) label.textContent = projectPage && project ? roles[project.role] : user.system_role === "Admin" ? "Администратор системы" : "Пользователь";
+        if (projectPage) {
+            if (requested && !explicit) throw new Error("Проект не найден или у вас нет доступа к нему.");
+            if (!project) {
+                const main = document.querySelector("main");
+                main.innerHTML = '<div class="page-heading"><h1>Нет доступных проектов</h1></div><p>Создайте проект или попросите руководителя добавить вас в команду.</p><a class="button button-primary" href="projects.html">Мои проекты</a>';
+                initNotifications(user);
+                return null;
+            }
+            const address = new URL(location.href);
+            address.searchParams.set("project", project.id);
+            history.replaceState(null, "", address);
+            document.querySelectorAll("[data-project-name]").forEach(node => node.textContent = project.name);
             const crumbs = document.querySelector(".breadcrumbs");
             if (crumbs) crumbs.textContent = `Рабочая область / ${project.name}`;
             document.querySelectorAll('a[href]').forEach(link => {
@@ -175,36 +215,10 @@ window.Bugtrack = (() => {
                 if (["tickets.html", "members.html", "software.html", "create-ticket.html"].includes(file)) link.href = url(file);
             });
         }
-        const label = document.querySelector(".user-info .muted");
-        if (label) label.textContent = project ? roles[project.role] : user.system_role === "Admin" ? "Администратор системы" : "Пользователь";
-        if (user.system_role === "Admin") {
-            const usersLink = document.createElement("a");
-            usersLink.className = "navigation-link";
-            usersLink.href = "users.html";
-            usersLink.textContent = "Пользователи";
-            document.querySelector(".sidebar")?.append(usersLink);
-        }
-        if (project) {
-            const controls = document.createElement("div");
-            controls.className = "project-actions";
-            controls.innerHTML = '<button class="text-button" type="button" id="leave-project">Покинуть проект</button>' +
-                (project.role === "Manager" ? '<button class="text-button danger-button" type="button" id="delete-project">Удалить проект</button>' : "");
-            document.querySelector(".sidebar").append(controls);
-            action(controls.querySelector("#leave-project"), async () => {
-                if (!confirm("Покинуть этот проект?")) return;
-                await request(`${projectPath}/leave`, { method: "POST" });
-                location.href = "projects.html";
-            });
-            action(controls.querySelector("#delete-project"), async () => {
-                if (!confirm("Удалить проект вместе со всеми тикетами, вложениями и историей навсегда?")) return;
-                await request(projectPath, { method: "DELETE" });
-                location.href = "projects.html";
-            });
-        }
-        initNotifications();
-        return { user, project };
+        initNotifications(user);
+        return { user, project, projects };
     }
-    function initNotifications() {
+    function initNotifications(user) {
         const menu = document.querySelector(".user-menu");
         if (!menu) return;
         const button = document.createElement("button");
@@ -213,33 +227,49 @@ window.Bugtrack = (() => {
         button.type = "button";
         menu.prepend(button);
         const modal = document.createElement("dialog");
-        modal.className = "modal";
+        modal.className = "modal notifications-modal";
         modal.setAttribute("aria-label", "Уведомления");
-        modal.innerHTML = '<div class="modal-heading"><h2>Уведомления</h2><button class="modal-close" type="button" aria-label="Закрыть">×</button></div><button class="text-button" id="read-all" type="button">Прочитать все</button><div id="notification-list"></div><div id="notification-pagination" class="inline-actions"></div>';
+        modal.innerHTML = '<div class="modal-heading"><h2>Уведомления</h2><button class="modal-close" type="button" aria-label="Закрыть">×</button></div><div class="inline-actions"><button class="button button-primary" id="read-all" type="button">Прочитать все</button><button class="button button-secondary" id="enable-notifications" type="button">Включить системные уведомления</button></div><p id="notification-permission" class="muted"></p><div id="notification-list"></div><div id="notification-pagination" class="inline-actions"></div>';
         document.body.append(modal);
         modal.querySelector(".modal-close").onclick = () => modal.close();
         let page = 1;
+        let listGeneration = 0;
+        let polling = false;
+        const seenKey = `notification_seen_${user.id}`;
+        const readSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(seenKey) || "[]")); } catch { return new Set(); } };
+        let seeded = false;
+        async function openNotification(item) {
+            if (!item.is_read) await request(`/api/notifications/${item.id}/read`, { method: "PATCH" });
+            await load();
+            await count();
+            window.dispatchEvent(new Event("bugtrack-notifications-changed"));
+            if (item.project_id && item.ticket_id) location.href = url("ticket-manager.html", { project: item.project_id, ticket: item.ticket_id });
+            else if (item.support_message_id) {
+                const message = await request(`/api/support/${item.support_message_id}`);
+                location.href = `support.html?${new URLSearchParams({ chat: message.reply_to_id || message.id })}`;
+            }
+        }
         const count = async () => {
             const data = await request("/api/notifications/unread-count");
             button.textContent = data.count ? `Уведомления (${data.count})` : "Уведомления";
         };
         const load = async () => {
+            const ownGeneration = ++listGeneration;
             const data = await request(`/api/notifications?page=${page}&per_page=10`);
+            if (ownGeneration !== listGeneration) return;
             const list = modal.querySelector("#notification-list");
             list.innerHTML = data.notifications.length ? "" : "<p>Уведомлений пока нет.</p>";
             data.notifications.forEach(item => {
                 const row = document.createElement("article");
-                row.className = "notification-item";
-                row.innerHTML = `<p>${escape(item.text)}</p><small>${escape(date(item.created_at))}</small>`;
+                row.className = "notification-item" + (item.is_read ? "" : " notification-unread");
+                row.innerHTML = `<span class="notification-status">${item.is_read ? "Прочитано" : "Не прочитано"}</span><p>${escape(item.text)}</p><small>${escape(date(item.created_at))}</small>`;
                 const open = document.createElement("button");
-                open.className = "text-button";
-                open.textContent = item.is_read ? "Открыть" : "Прочитать";
-                action(open, async () => {
-                    if (!item.is_read) await request(`/api/notifications/${item.id}/read`, { method: "PATCH" });
-                    if (item.project_id && item.ticket_id) location.href = url("ticket-manager.html", { project: item.project_id, ticket: item.ticket_id });
-                    else if (item.support_message_id) location.href = "support.html";
-                    else { await load(); await count(); }
-                });
+                open.className = "button button-secondary";
+                const linked = (item.project_id && item.ticket_id) || item.support_message_id;
+                open.textContent = linked ? "Открыть" : item.is_read ? "Прочитано" : "Прочитать";
+                open.disabled = !linked && item.is_read;
+                open.type = "button";
+                action(open, () => openNotification(item));
                 row.append(open);
                 list.append(row);
             });
@@ -255,10 +285,60 @@ window.Bugtrack = (() => {
                 pagination.append(control);
             }
         };
-        action(button, async () => { modal.showModal(); await load(); await count(); }, "click");
-        action(modal.querySelector("#read-all"), async () => { await request("/api/notifications/read-all", { method: "PATCH" }); await load(); await count(); });
-        count().catch(() => { button.textContent = "Уведомления"; });
+        const permissionLabel = () => {
+            const available = "Notification" in window && window.isSecureContext;
+            modal.querySelector("#enable-notifications").disabled = !available || Notification.permission !== "default";
+            modal.querySelector("#notification-permission").textContent = !available ? "Системные уведомления доступны в поддерживаемом браузере на localhost или HTTPS."
+                : Notification.permission === "granted" ? "Системные уведомления включены. Оставьте сайт открытым во вкладке."
+                : Notification.permission === "denied" ? "Уведомления заблокированы. Разрешите их в настройках сайта в браузере." : "Разрешите уведомления, чтобы получать сообщения вне окна сайта.";
+        };
+        async function poll() {
+            if (polling || !sessionStorage.getItem("access_token")) return;
+            polling = true;
+            try {
+                await count();
+                const items = [];
+                let next = 1;
+                let total = 1;
+                do {
+                    const data = await request(`/api/notifications?is_read=false&page=${next}&per_page=100`);
+                    items.push(...data.notifications);
+                    total = data.pagination.totalPages;
+                } while (++next <= total);
+                const seen = readSeen();
+                for (const item of items.slice().reverse()) {
+                    if (seeded && !seen.has(item.id) && "Notification" in window && Notification.permission === "granted") {
+                        try {
+                            const notification = new Notification("Bugtrack", { body: item.text, tag: item.id, icon: "/assets/no_avatar.jpg" });
+                            notification.onclick = () => {
+                                window.focus();
+                                notification.close();
+                                openNotification(item).catch(error => message(error.message, modal));
+                            };
+                        } catch { }
+                    }
+                    seen.add(item.id);
+                }
+                localStorage.setItem(seenKey, JSON.stringify([...seen].slice(-1000)));
+                seeded = true;
+                if (modal.open) await load();
+            } catch { }
+            finally { polling = false; }
+        }
+        action(button, async () => { modal.showModal(); permissionLabel(); await load(); await count(); });
+        action(modal.querySelector("#read-all"), async () => {
+            await request("/api/notifications/read-all", { method: "PATCH" });
+            await load(); await count();
+            window.dispatchEvent(new Event("bugtrack-notifications-changed"));
+        });
+        action(modal.querySelector("#enable-notifications"), async () => {
+            await Notification.requestPermission();
+            setTimeout(permissionLabel, 0);
+        });
+        window.addEventListener("bugtrack-notifications-changed", () => { count().catch(() => {}); if (modal.open) load().catch(() => {}); });
+        poll();
+        setInterval(poll, 5000);
     }
     const ready = init().catch(error => { message(error.message, document.querySelector("main")); return null; });
-    return { ready, request, action, message, escape, safeUrl, date, url, options, dialog, renderUser, projectId, ticketId, projectPath, roles, statuses, priorities };
+    return { ready, avatar, renderAvatars, request, action, message, escape, safeUrl, date, url, options, dialog, renderUser, get projectId() { return projectId; }, ticketId, get projectPath() { return projectPath; }, roles, statuses, priorities };
 })();

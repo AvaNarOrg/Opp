@@ -6,34 +6,15 @@
 
     <title>Поддержка — Bugtrack</title>
 
-    <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
-    <script src="page-scripts.js" defer></script>
+    <link rel="stylesheet" href="styles.css?v=1b06cf1f9ea2">
+    <script src="app.js?v=91e951a6bd2d" defer></script>
+    <script src="page-scripts.js?v=d3d7407d4628" defer></script>
 </head>
 
-<body class="project-page">
+<body class="project-page" data-page="support">
     <div class="app-layout">
 
-        <aside class="sidebar">
-            <a class="brand" href="projects.html">
-                <span class="brand-icon">b</span>
-                <span>bugtrack</span>
-            </a>
-
-            <p class="sidebar-label">РАБОЧАЯ ОБЛАСТЬ</p>
-
-            <nav aria-label="Основная навигация">
-                <a class="navigation-link" href="projects.html">
-                    Мои проекты
-                </a>
-
-                <a class="navigation-link active"
-                   href="support.html"
-                   aria-current="page">
-                    Поддержка
-                </a>
-            </nav>
-        </aside>
+        <aside class="sidebar"><a class="brand" href="projects.html"><span class="brand-icon">b</span><span>bugtrack</span></a><p class="muted">Загрузка меню…</p></aside>
 
         <div class="workspace">
 
@@ -42,7 +23,7 @@
                     Рабочая область / Поддержка
                 </p>
 
-                <div class="user-menu"><a class="logout-link" href="index.html">Выйти</a>
+                <div class="user-menu">
                     <span class="avatar" aria-hidden="true">…</span>
 
                     <div class="user-info">
@@ -50,6 +31,7 @@
 
                         <span class="muted"></span>
                     </div>
+                    <a class="logout-link" href="index.html">Выйти</a>
                 </div>
             </header>
 

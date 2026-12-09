@@ -77,6 +77,42 @@ public class SupportController : ControllerBase
             StatusCode(201, await supportService.ReplyAsync(GetUserId(), messageId, data)));
     }
 
+    [HttpGet("chats")]
+    public Task<IActionResult> GetChats([FromQuery] int page = 1,
+        [FromQuery(Name = "per_page")] int perPage = 20)
+    {
+        return ExecuteAsync(async () => Ok(await supportService.GetChatsAsync(GetUserId(), page, perPage)));
+    }
+
+    [HttpPost("chats")]
+    public Task<IActionResult> CreateChat(CreateSupportRequest data)
+    {
+        return ExecuteAsync(async () => StatusCode(201, await supportService.CreateAsync(GetUserId(), data)));
+    }
+
+    [HttpGet("chats/{chatId:guid}/messages")]
+    public Task<IActionResult> GetChatMessages(Guid chatId, [FromQuery] int page = 1,
+        [FromQuery(Name = "per_page")] int perPage = 50)
+    {
+        return ExecuteAsync(async () => Ok(await supportService.GetChatMessagesAsync(GetUserId(), chatId, page, perPage)));
+    }
+
+    [HttpPost("chats/{chatId:guid}/messages")]
+    public Task<IActionResult> SendChatMessage(Guid chatId, CreateSupportRequest data)
+    {
+        return ExecuteAsync(async () => StatusCode(201, await supportService.SendChatMessageAsync(GetUserId(), chatId, data)));
+    }
+
+    [HttpPatch("chats/{chatId:guid}/read")]
+    public Task<IActionResult> ReadChat(Guid chatId, [FromQuery] DateTime? through = null)
+    {
+        return ExecuteAsync(async () =>
+        {
+            await supportService.MarkChatReadAsync(GetUserId(), chatId, through);
+            return NoContent();
+        });
+    }
+
     private Guid GetUserId()
     {
         var id = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;

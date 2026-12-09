@@ -94,12 +94,24 @@ public class Notification
         };
     }
 
+    public static Notification ForEvent(Guid recipientId, string type, string text)
+    {
+        return new Notification
+        {
+            Id = Guid.NewGuid(),
+            RecipientId = recipientId,
+            Type = type,
+            Text = text,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+
     internal static Notification ForSupport(SupportMessage message, User recipient, string text)
     {
         return new Notification
         {
             Id = Guid.NewGuid(),
-            Type = message.ReplyToId.HasValue ? "SupportReplyCreated" : "SupportMessageCreated",
+            Type = message.ReplyToId.HasValue && message.Author.SystemRole == Bugtrack.Api.Enums.SystemRole.Admin ? "SupportReplyCreated" : "SupportMessageCreated",
             Text = text,
             RecipientId = recipient.Id,
             SupportMessageId = message.Id,

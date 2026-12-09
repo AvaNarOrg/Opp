@@ -53,6 +53,11 @@ public class TicketService : ITicketService
         ApplyFields(ticket, data);
 
         db.Tickets.Add(ticket);
+        var projectName = await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync();
+        var recipients = await db.ProjectMembers.Where(item => item.ProjectId == projectId && item.UserId != userId && !item.User.IsBanned)
+            .Select(item => item.UserId).ToListAsync();
+        db.Notifications.AddRange(recipients.Select(recipientId => Notification.ForEvent(recipientId, "TicketCreated",
+            $"В проекте «{projectName}» создан тикет {ticket.Code}: {ticket.Name}.")));
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

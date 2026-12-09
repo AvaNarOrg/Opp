@@ -155,6 +155,10 @@ public class ProjectService : IProjectService
         var member = ProjectMember.Create(projectId, user.Id, data.Role.Value);
 
         db.ProjectMembers.Add(member);
+        var projectName = await db.Projects.Where(project => project.Id == projectId).Select(project => project.Name).SingleAsync();
+        var notification = Notification.ForEvent(user.Id, "ProjectMemberAdded",
+            $"Вас добавили в проект «{projectName}». Ваша роль: {RoleName(data.Role.Value)}.");
+        db.Notifications.Add(notification);
 
         try
         {
@@ -165,6 +169,7 @@ public class ProjectService : IProjectService
                 postgres.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             db.Entry(member).State = EntityState.Detached;
+            db.Entry(notification).State = EntityState.Detached;
             return AddProjectMemberResult.AlreadyMember;
         }
 
@@ -267,7 +272,13 @@ public class ProjectService : IProjectService
         }
         else
         {
-            targetMember.ChangeRole(newRole.Value);
+            if (targetMember.Role != newRole.Value)
+            {
+                var previousRole = targetMember.Role;
+                targetMember.ChangeRole(newRole.Value);
+                db.Notifications.Add(Notification.ForEvent(memberId, "ProjectRoleChanged",
+                    $"В проекте «{projects[0].Name}» ваша роль изменена: {RoleName(previousRole)} → {RoleName(newRole.Value)}."));
+            }
         }
 
         await db.SaveChangesAsync();
@@ -362,6 +373,8 @@ public class ProjectService : IProjectService
             var members = await db.ProjectMembers.Where(item => item.ProjectId == projectId).ToListAsync();
             var project = await db.Projects.SingleAsync(item => item.Id == projectId);
             fileIds.AddRange(attachments.Select(item => item.Id));
+            db.Notifications.AddRange(members.Select(recipient => Notification.ForEvent(recipient.UserId, "ProjectDeleted",
+                $"Проект «{project.Name}» полностью удалён руководителем.")));
             db.Notifications.RemoveRange(notifications);
             db.Attachments.RemoveRange(attachments);
             db.TicketStatusHistories.RemoveRange(histories);
@@ -375,6 +388,13 @@ public class ProjectService : IProjectService
         }
         foreach (var id in fileIds) storage.DeleteIfExists(id);
     }
+
+    private static string RoleName(ProjectRole role) => role switch
+    {
+        ProjectRole.Manager => "Руководитель",
+        ProjectRole.Tester => "Тестировщик",
+        _ => "Разработчик"
+    };
 
     private async Task LockAsync(Guid projectId)
     {

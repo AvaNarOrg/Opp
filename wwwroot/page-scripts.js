@@ -41,7 +41,10 @@
     };
     async function projects() {
         const grid = document.querySelector(".projects-grid");
+        let generation = 0;
+        let refreshing = false;
         const load = async () => {
+            const ownGeneration = ++generation;
             const items = await request("/api/projects");
             const cards = await Promise.all(items.map(async item => {
                 const path = `/api/projects/${item.id}`;
@@ -52,12 +55,25 @@
                 return `<article class="project-card">
                     <div class="project-card-heading"><span class="project-icon icon-purple">${e(initials(item.name))}</span>
                         <div><h2>${e(item.name)}</h2><p class="project-description">${e(item.description || "Без описания")}</p></div></div>
+                    <p class="project-role">Ваша роль: <strong>${e(roles[item.role])}</strong></p>
                     <p class="project-product-link">${link(item.link, item.link)}</p>
                     <div class="project-card-footer"><span class="project-summary">${active + archived} тикетов · ${active - closed} активных · ${members.length} участников</span>
                         <div class="inline-actions">${item.role === "Manager" ? `<button class="text-button" type="button" data-edit-project="${e(item.id)}">Изменить проект</button>` : ""}
-                        <a class="button button-secondary" href="${e(url("tickets.html", { project: item.id }))}">Открыть проект</a></div></div></article>`;
+                        <a class="button button-secondary" href="${e(url("tickets.html", { project: item.id }))}">Открыть проект</a>
+                        <button class="project-icon-button" type="button" data-leave-project="${e(item.id)}" title="Покинуть проект" aria-label="Покинуть проект"><img src="/assets/leave_icon.webp" alt=""></button>
+                        ${item.role === "Manager" ? `<button class="project-icon-button danger-button" type="button" data-delete-project="${e(item.id)}" title="Удалить проект" aria-label="Удалить проект"><img src="/assets/delete_icon.jpg" alt=""></button>` : ""}</div></div></article>`;
             }));
+            if (ownGeneration !== generation) return;
             grid.innerHTML = cards.join("") || '<p class="empty-state">Проектов пока нет. Создайте первый проект.</p>';
+            grid.querySelectorAll("[data-leave-project], [data-delete-project]").forEach(control => action(control, async () => {
+                const deleting = control.hasAttribute("data-delete-project");
+                const id = deleting ? control.dataset.deleteProject : control.dataset.leaveProject;
+                const item = items.find(item => item.id === id);
+                if (!confirm(deleting ? `Удалить проект «${item.name}» вместе с тикетами и вложениями навсегда?` : `Покинуть проект «${item.name}»?`)) return;
+                await request(`/api/projects/${id}${deleting ? "" : "/leave"}`, { method: deleting ? "DELETE" : "POST" });
+                if (sessionStorage.getItem("current_project_id") === id) sessionStorage.removeItem("current_project_id");
+                location.reload();
+            }));
             grid.querySelectorAll("[data-edit-project]").forEach(control => action(control, () => {
                 const item = items.find(item => item.id === control.dataset.editProject);
                 $("project-form").dataset.edit = item.id;
@@ -85,6 +101,16 @@
             else await load();
         }, "submit");
         await load();
+        const refresh = async () => {
+            if (document.hidden || refreshing || document.querySelector("dialog[open]") || grid.querySelector('[data-busy="true"]')) return;
+            refreshing = true;
+            try { await load(); }
+            catch { }
+            finally { refreshing = false; }
+        };
+        setInterval(refresh, 5000);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
     }
     async function software() {
         const list = $("software-list");
@@ -142,11 +168,12 @@
             const items = await request(`${projectPath}/members`);
             const table = document.querySelector(".members-table");
             table.querySelector("thead").innerHTML = '<tr><th scope="col">Участник</th><th scope="col">Роль в проекте</th><th scope="col">Действия</th></tr>';
-            $("members-body").innerHTML = items.map(item => `<tr><td><div class="member-identity"><span class="avatar">${e(initials(item.name))}</span>
+            $("members-body").innerHTML = items.map(item => `<tr><td><div class="member-identity">${B.avatar(item.user_id)}
                 <div><strong>${e(item.name)}</strong><span class="member-email">${e(item.email)}</span></div></div></td>
                 <td><span class="status-badge">${e(roles[item.role])}</span></td><td>${manager ? `<div class="member-actions">${item.user_id === user.id ? '<span class="muted">Это вы</span>' : ""}
                     <select aria-label="Роль ${e(item.name)}" id="role-${item.user_id}">${Object.entries(roles).map(([key, title]) => `<option value="${key}" ${key === item.role ? "selected" : ""}>${title}</option>`).join("")}</select>
                     ${button(`remove-${item.user_id}`, "Удалить")}</div>` : item.user_id === user.id ? "Это вы" : "—"}</td></tr>`).join("");
+            B.renderAvatars($("members-body"));
             if (!manager) return;
             items.forEach(item => {
                 const control = $(`role-${item.user_id}`);
@@ -248,7 +275,17 @@
         });
     }
     async function tickets() {
-        document.querySelector('a[href^="create-ticket.html"]').hidden = !reporter;
+        const create = document.querySelector('a[href^="create-ticket.html"]');
+        create.hidden = !reporter;
+        action(create, async () => {
+            if (!reporter) return;
+            const software = await request(`${projectPath}/software`);
+            if (!software.length) {
+                message(manager ? "Сначала добавьте ПО на странице «ПО проекта»." : "Для создания тикета попросите руководителя добавить ПО.", document.querySelector("main"), false);
+                return;
+            }
+            location.href = create.href;
+        });
         options($("priority-filter"), Object.entries(priorities).map(([id, name]) => ({ id, name })), "Все");
         options($("status-filter"), Object.entries(statuses).map(([id, name]) => ({ id, name })), "Все");
         options($("software-filter"), await request(`${projectPath}/software`), "Все ПО");
@@ -416,52 +453,168 @@
         }, "submit");
     }
     async function support() {
+        const main = document.querySelector("main");
+        const admin = user.system_role === "Admin";
+        main.innerHTML = `<div class="page-heading"><div><h1>Поддержка</h1><p class="muted">${admin ? "Выберите чат пользователя." : "Ваши обращения и переписка с поддержкой."}</p></div>${!admin ? button("new-support-chat", "Новый чат", true) : ""}</div>
+            <div class="support-layout"><section class="content-panel support-chat-list"><h2>Чаты</h2><div id="support-chat-list"></div><div id="support-chat-pages" class="inline-actions"></div></section>
+            <section class="support-chat"><header class="support-chat-header"><div><h2 id="support-chat-title">Выберите чат</h2><p id="support-chat-subject"></p></div></header>
+            <div class="support-messages" id="support-messages" aria-live="polite"><p class="support-empty">${admin ? "Откройте чат, чтобы написать сообщение." : "Откройте чат или создайте новое обращение."}</p></div>
+            <div id="support-message-pages" class="inline-actions support-message-pages"></div>
+            <form class="support-composer" id="support-compose"><label class="visually-hidden" for="support-text">Сообщение</label><textarea id="support-text" rows="2" maxlength="10000" placeholder="Напишите сообщение…" required disabled></textarea><button class="button button-primary" id="support-send" type="submit" disabled>Отправить</button></form></section></div>
+            <dialog class="modal" id="support-chat-dialog" aria-labelledby="support-new-title"><div class="modal-heading"><h2 id="support-new-title">Новый чат поддержки</h2><button class="modal-close" type="button" data-close-support-chat aria-label="Закрыть">×</button></div><form id="support-new-form"><div class="form-field"><label for="support-first-message">Первое сообщение *</label><textarea id="support-first-message" rows="5" maxlength="10000" required></textarea></div><div class="modal-actions"><button class="button" type="button" data-close-support-chat>Отмена</button><button class="button button-primary" type="submit">Создать чат</button></div></form></dialog>`;
+        const compose = $("support-compose");
         const text = $("support-text");
         const send = $("support-send");
-        const admin = user.system_role === "Admin";
-        let replyId = null;
-        let current = 1;
-        document.querySelector(".page-heading .muted").textContent = admin
-            ? "Выберите обращение и напишите ответ пользователю." : "Ваши обращения и ответы администратора.";
-        document.querySelector(".support-chat-header h2").textContent = "Поддержка";
-        text.maxLength = 10000;
-        const selected = document.createElement("div");
-        selected.className = "reply-target";
-        selected.hidden = true;
-        document.querySelector(".support-composer").before(selected);
-        const pagination = document.createElement("div");
-        pagination.className = "inline-actions";
-        $("support-messages").after(pagination);
-        const updateButton = () => send.disabled = !text.value.trim() || (admin && !replyId);
-        const load = async (pageNumber = current) => {
-            current = pageNumber;
-            const data = await request(`/api/support?page=${current}&per_page=20`);
-            const list = $("support-messages");
-            list.innerHTML = data.messages.length ? data.messages.slice().reverse().map(item =>
-                `<article class="support-message"><strong>${e(item.author_name)}</strong>${item.reply_to_id ? '<span class="badge">Ответ поддержки</span>' : '<span class="badge">Обращение</span>'}<p class="preserve-lines">${e(item.text)}</p><small>${e(date(item.created_at))}</small>${admin && !item.reply_to_id ? `<button class="text-button" type="button" data-reply="${e(item.id)}">Ответить</button>` : ""}</article>`).join("") : '<p class="support-empty">Сообщений пока нет.</p>';
-            list.querySelectorAll("[data-reply]").forEach(control => action(control, () => {
-                const original = data.messages.find(item => item.id === control.dataset.reply);
-                replyId = original.id;
-                selected.textContent = `Ответ для ${original.author_name}: ${original.text.slice(0, 100)}`;
-                selected.hidden = false;
-                updateButton();
-                text.focus();
-            }));
-            pager(pagination, current, data.pagination.totalPages, load);
-        };
-        text.oninput = updateButton;
-        action(send, async () => {
-            if (!text.value.trim() || (admin && !replyId)) return;
-            await request(admin ? `/api/support/${replyId}/replies` : "/api/support", {
-                method: "POST", body: { text: text.value.trim() }
-            });
-            text.value = "";
-            await load(1);
-            message(admin ? "Ответ отправлен." : "Обращение отправлено.", undefined, false);
-            setTimeout(updateButton, 0);
+        let selected = null;
+        let ready = false;
+        let chatsPage = 1;
+        let messagesPage = 1;
+        let generation = 0;
+        let chatsGeneration = 0;
+        let refreshing = false;
+        const drafts = new Map();
+        const updateSend = () => send.disabled = !ready || (admin && !selected) || !text.value.trim() || !!compose.dataset.busy;
+        const markSelected = () => document.querySelectorAll("[data-support-chat]").forEach(control => {
+            const active = control.dataset.supportChat === selected;
+            control.classList.toggle("active", active);
+            control.setAttribute("aria-pressed", String(active));
         });
-        await load(1);
-        updateButton();
+        const loadChats = async (pageNumber = chatsPage) => {
+            const ownGeneration = ++chatsGeneration;
+            const data = await request(`/api/support/chats?page=${pageNumber}&per_page=20`);
+            if (ownGeneration !== chatsGeneration) return data;
+            chatsPage = pageNumber;
+            $("support-chat-list").innerHTML = data.chats.length ? data.chats.map(chat => `<button class="support-chat-link${chat.unread_count > 0 ? " support-chat-unread" : ""}" type="button" data-support-chat="${e(chat.id)}" aria-pressed="false">${B.avatar(chat.author_id)}<strong>${e(chat.subject)}</strong>${chat.unread_count > 0 ? `<span class="unread-badge">Непрочитанных: ${chat.unread_count}</span>` : ""}${admin ? `<span>${e(chat.author_name)}</span><small>${e(chat.author_email)}</small>` : ""}<small>${e(date(chat.last_message_at))} · ${chat.message_count} сообщений</small></button>`).join("") : `<p class="muted">${admin ? "Обращений пока нет." : "Новый чат"}</p>`;
+            document.querySelectorAll("[data-support-chat]").forEach(control => action(control, () => openChat(control.dataset.supportChat)));
+            if (!admin && !data.chats.length) {
+                $("support-chat-list").innerHTML = '<button class="support-chat-link active" type="button" id="support-draft-chat">Новый чат</button>';
+                action($("support-draft-chat"), openDraft);
+            }
+            main.querySelector(".support-chat").hidden = admin && !data.chats.length;
+            let empty = $("support-no-requests");
+            if (!empty) {
+                empty = document.createElement("p"); empty.id = "support-no-requests"; empty.className = "content-panel support-empty";
+                empty.textContent = "Обращений пока нет";
+                main.querySelector(".support-layout").append(empty);
+            }
+            empty.hidden = !admin || data.chats.length > 0;
+            B.renderAvatars($("support-chat-list"));
+            markSelected();
+            pager($("support-chat-pages"), chatsPage, data.pagination.totalPages, loadChats);
+            return data;
+        };
+        const loadMessages = async (pageNumber = messagesPage, scroll = true) => {
+            const chatId = selected;
+            if (!chatId) return;
+            const ownGeneration = ++generation;
+            const data = await request(`/api/support/chats/${encodeURIComponent(chatId)}/messages?page=${pageNumber}&per_page=50`);
+            if (selected !== chatId || ownGeneration !== generation) return;
+            messagesPage = pageNumber;
+            $("support-chat-title").textContent = admin ? `Чат с ${data.chat.author_name}` : "Поддержка";
+            $("support-chat-subject").textContent = data.chat.subject;
+            const list = $("support-messages");
+            const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+            list.innerHTML = data.messages.slice().reverse().map(item => `<article class="support-message${item.author_id === user.id ? " support-message-own" : ""}"><div class="support-author">${B.avatar(item.author_id)}<strong>${e(item.author_name)}</strong></div><p class="preserve-lines">${e(item.text)}</p><small>${e(date(item.created_at))}</small></article>`).join("");
+            pager($("support-message-pages"), messagesPage, data.pagination.totalPages, next => loadMessages(next));
+            B.renderAvatars(list);
+            if (!document.hidden && pageNumber === 1 && data.chat.unread_count > 0) {
+                const latest = data.messages.reduce((max, item) => !max || new Date(item.created_at) > new Date(max) ? item.created_at : max, null);
+                if (latest) {
+                    await request(`/api/support/chats/${encodeURIComponent(chatId)}/read?${new URLSearchParams({ through: latest })}`, { method: "PATCH" });
+                    if (selected !== chatId || ownGeneration !== generation) return;
+                    window.dispatchEvent(new Event("bugtrack-notifications-changed"));
+                    await loadChats();
+                }
+            }
+            if (selected !== chatId || ownGeneration !== generation) return;
+            ready = true;
+            text.disabled = false;
+            updateSend();
+            if (scroll || atBottom) list.scrollTop = list.scrollHeight;
+        };
+        function openDraft() {
+            if (compose.dataset.busy) return;
+            if (selected) drafts.set(selected, text.value);
+            selected = null;
+            generation++;
+            ready = true;
+            text.disabled = false;
+            text.value = drafts.get("new") || "";
+            $("support-chat-title").textContent = "Поддержка";
+            $("support-chat-subject").textContent = "Новый чат";
+            $("support-messages").innerHTML = '<p class="support-empty">Напишите первое сообщение в поддержку.</p>';
+            $("support-message-pages").replaceChildren();
+            const address = new URL(location.href); address.searchParams.delete("chat"); history.replaceState(null, "", address);
+            markSelected(); updateSend();
+        }
+        async function openChat(id) {
+            if (compose.dataset.busy) return;
+            drafts.set(selected || "new", text.value);
+            selected = id;
+            ready = false;
+            text.value = drafts.get(id) || "";
+            text.disabled = true;
+            updateSend();
+            $("support-chat-title").textContent = "Загрузка чата…";
+            $("support-chat-subject").textContent = "";
+            $("support-messages").replaceChildren();
+            $("support-message-pages").replaceChildren();
+            markSelected();
+            await loadMessages(1);
+            if (selected !== id || !ready) return;
+            const target = new URL(location.href);
+            target.searchParams.set("chat", id);
+            history.replaceState(null, "", target);
+        }
+        text.oninput = updateSend;
+        action(compose, async () => {
+            if (!ready || (admin && !selected) || !text.value.trim()) return;
+            let chatId = selected;
+            if (!chatId) {
+                const created = await request("/api/support/chats", { method: "POST", body: { text: text.value.trim() } });
+                chatId = selected = created.id;
+                drafts.delete("new");
+                const address = new URL(location.href);
+                address.searchParams.set("chat", chatId);
+                history.replaceState(null, "", address);
+            } else await request(`/api/support/chats/${encodeURIComponent(chatId)}/messages`, { method: "POST", body: { text: text.value.trim() } });
+            drafts.delete(chatId);
+            text.value = "";
+            await loadMessages(1);
+            await loadChats(1);
+            setTimeout(updateSend, 0);
+        }, "submit");
+        action($("new-support-chat"), () => {
+            $("support-new-form").reset();
+            dialog("support-chat", true);
+        });
+        action($("support-new-form"), async () => {
+            const created = await request("/api/support/chats", { method: "POST", body: { text: value("support-first-message") } });
+            dialog("support-chat").close();
+            try {
+                await loadChats(1);
+                await openChat(created.id);
+            } catch (error) {
+                message("Чат создан. Обновите страницу, чтобы открыть его.", main);
+            }
+        }, "submit");
+        const initial = await loadChats(1);
+        const requested = new URLSearchParams(location.search).get("chat");
+        if (!selected && (requested || initial.chats.length)) await openChat(requested || initial.chats[0].id);
+        else if (!admin && !initial.chats.length) openDraft();
+        window.addEventListener("bugtrack-notifications-changed", () => { loadChats().catch(() => {}); });
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && selected && !compose.dataset.busy) loadMessages(1, false).catch(() => {});
+        });
+        setInterval(async () => {
+            if (document.hidden || refreshing || compose.dataset.busy) return;
+            refreshing = true;
+            try {
+                await loadChats();
+                if (selected && messagesPage === 1) await loadMessages(1, false);
+            } catch {
+            } finally { refreshing = false; }
+        }, 5000);
     }
 
     async function profile() {
